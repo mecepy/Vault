@@ -1,49 +1,64 @@
 /* ==========================================================================
-   MECEPY VAULT — Moduł 5/10: Zarządzanie stanem, persistence (LS + IDB),
-   migracje schematu, strażnik zegara i blokada wielokrotnych kart
-   Eksport: window.VaultModules.State
-   Zależności: VaultModules.Crypto, VaultModules.Catalog (opcjonalnie Rng)
+   MECEPY VAULT v2 — Wielowarstwowy Silnik Stanu, timersGuard i Zapisu
+   Eksport globalny: window.VaultState
+   Zależności: window.VaultCrypto, window.VaultRng, window.VaultCatalog
    ========================================================================== */
 (function () {
   'use strict';
 
-  window.VaultModules = window.VaultModules || {};
+  const SCHEMA_VERSION = 2;
+  const MAX_INVENTORY = 4000;
+  const MAX_HISTORY = 80;
+  const MAX_AUDIT_LOG = 60;
+  const MAX_USED_EXPORTS = 250;
 
-  const SCHEMA_VERSION = 1;
-  const LS_PRIMARY_KEY = 'mecepy_vault_primary_v1';
-  const LS_BACKUP_KEY = 'mecepy_vault_backup_v1';
-  const LS_TAB_CLAIM_KEY = 'mecepy_vault_active_tab_v1';
+  // Klucze pamięci (localStorage + IndexedDB)
+  const LS_SYNC_STATE_KEY = 'mecepy_vault_sync_v2';
+  const LS_GCM_STATE_KEY = 'mecepy_vault_gcm_v2';
+  const LS_GUARD_KEY = 'mecepy_vault_timers_guard_v2';
+  const LS_TAB_LEASE_KEY = 'mecepy_vault_tab_lease_v2';
+  const BC_CHANNEL_NAME = 'mecepy_vault_tabs_v2';
 
-  const IDB_NAME = 'mecepy_vault_db';
+  const IDB_NAME = 'MecepyVaultDB_v2';
   const IDB_VERSION = 1;
-  const IDB_STORE = 'saves';
-  const IDB_KEY_PRIMARY = 'primary';
-  const IDB_KEY_BACKUP = 'backup';
+  const IDB_STORE = 'vaultStore';
 
-  const CHANNEL_NAME = 'mecepy_vault_sync_v1';
-  const MAX_INVENTORY_ITEMS = 4000;
-  const MAX_HISTORY_ITEMS = 40;
+  const TAB_ID = (window.VaultRng && typeof window.VaultRng.generateUid === 'function')
+    ? window.VaultRng.generateUid('tab')
+    : `tab_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 
-  function getCrypto() {
-    return window.VaultModules && window.VaultModules.Crypto;
+  const TAB_LEASE_MS = 9000;
+  const TAB_HEARTBEAT_MS = 3000;
+
+  let state = null;
+  let timersGuard = null;
+  let initialized = false;
+  let tabLocked = false;
+  let bc = null;
+  let heartbeatTimer = null;
+  let asyncSaveTimer = null;
+  let idbPromise = null;
+
+  const listeners = new Map();
+
+  // --- EVENT BUS ---
+  function on(eventName, fn) {
+    if (!eventName || typeof fn !== 'function') return () => {};
+    if (!listeners.has(eventName)) listeners.set(eventName, new Set());
+    const set = listeners.get(eventName);
+    set.add(fn);
+    return () => set.delete(fn);
   }
 
-  function getCatalog() {
-    return window.VaultModules && window.VaultModules.Catalog;
+  function emit(eventName, payload) {
+    const set = listeners.get(eventName);
+    if (!set) return;
+    set.forEach((fn) => {
+      try { fn(payload); } catch (e) {}
+    });
   }
 
-  function getRng() {
-    return window.VaultModules && window.VaultModules.Rng;
-  }
-
-  function makeId(prefix) {
-    const Rng = getRng();
-    if (Rng && typeof Rng.generateUid === 'function') {
-      return Rng.generateUid(prefix);
-    }
-    return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
-  }
-
+  // --- POMOCNIKI BEZPIECZNEGO ZAPISU ---
   function safeLsGet(key) {
     try { return window.localStorage.getItem(key); } catch (e) { return null; }
   }
@@ -61,26 +76,13 @@
     try { window.localStorage.removeItem(key); } catch (e) {}
   }
 
-  // --- WRAPPER INDEXEDDB (z bezpiecznym fallbackiem i timeoutem) ---
-  let idbPromise = null;
-
   function openIdb() {
     if (idbPromise) return idbPromise;
-    if (typeof window === 'undefined' || !window.indexedDB) {
-      return Promise.resolve(null);
-    }
-
     idbPromise = new Promise((resolve) => {
-      let settled = false;
-      const done = (val) => {
-        if (!settled) {
-          settled = true;
-          resolve(val);
-        }
-      };
-
-      const timeout = setTimeout(() => done(null), 1800);
-
+      if (typeof window === 'undefined' || !window.indexedDB) {
+        resolve(null);
+        return;
+      }
       try {
         const req = window.indexedDB.open(IDB_NAME, IDB_VERSION);
         req.onupgradeneeded = () => {
@@ -89,24 +91,12 @@
             db.createObjectStore(IDB_STORE);
           }
         };
-        req.onsuccess = () => {
-          clearTimeout(timeout);
-          done(req.result);
-        };
-        req.onerror = () => {
-          clearTimeout(timeout);
-          done(null);
-        };
-        req.onblocked = () => {
-          clearTimeout(timeout);
-          done(null);
-        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
       } catch (e) {
-        clearTimeout(timeout);
-        done(null);
+        resolve(null);
       }
     });
-
     return idbPromise;
   }
 
@@ -117,7 +107,7 @@
       try {
         const tx = db.transaction(IDB_STORE, 'readonly');
         const req = tx.objectStore(IDB_STORE).get(key);
-        req.onsuccess = () => resolve(typeof req.result === 'string' ? req.result : null);
+        req.onsuccess = () => resolve(req.result !== undefined ? req.result : null);
         req.onerror = () => resolve(null);
       } catch (e) {
         resolve(null);
@@ -125,699 +115,824 @@
     });
   }
 
-  async function idbSet(key, value) {
+  async function idbSet(key, val) {
     const db = await openIdb();
     if (!db) return false;
     return new Promise((resolve) => {
       try {
         const tx = db.transaction(IDB_STORE, 'readwrite');
-        tx.objectStore(IDB_STORE).put(value, key);
+        tx.objectStore(IDB_STORE).put(val, key);
         tx.oncomplete = () => resolve(true);
         tx.onerror = () => resolve(false);
-        tx.onabort = () => resolve(false);
       } catch (e) {
         resolve(false);
       }
     });
   }
 
-  // --- SCHEMAT DOMYŚLNY I SANITACJA / MIGRACJA ---
-  function getDefaultBalances() {
-    const Cat = getCatalog();
-    const start = (Cat && Cat.ECONOMY_CONFIG && Cat.ECONOMY_CONFIG.startBalances) || {
-      MC: 1500, SH: 0, CR: 2, NV: 0, ST: 0
-    };
+  // --- DOMYŚLNE STRUKTURY I TWARDA SANITACJA ---
+  function createDefaultGuard() {
     return {
-      MC: Math.max(0, Math.floor(Number(start.MC) || 0)),
-      SH: Math.max(0, Math.floor(Number(start.SH) || 0)),
-      CR: Math.max(0, Math.floor(Number(start.CR) || 0)),
-      NV: Math.max(0, Math.floor(Number(start.NV) || 0)),
-      ST: Math.max(0, Math.floor(Number(start.ST) || 0))
+      v: 2,
+      maxSeenTs: Date.now(),
+      lastHourlyAt: 0,
+      lastDailyAt: 0,
+      dailyStreak: 0,
+      lastBailoutAt: 0,
+      lastRescueAt: 0,
+      rescueWindowStart: 0,
+      rescueEarnedWindow: 0,
+      usedExports: [],
+      highestRevByProfile: {}
     };
+  }
+
+  function sanitizeGuard(raw) {
+    const base = createDefaultGuard();
+    if (!raw || typeof raw !== 'object') return base;
+
+    const cleanTs = (v) => {
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+    };
+
+    base.maxSeenTs = Math.max(Date.now(), cleanTs(raw.maxSeenTs));
+    base.lastHourlyAt = cleanTs(raw.lastHourlyAt);
+    base.lastDailyAt = cleanTs(raw.lastDailyAt);
+    base.dailyStreak = Math.max(0, Math.floor(Number(raw.dailyStreak) || 0));
+    base.lastBailoutAt = cleanTs(raw.lastBailoutAt);
+    base.lastRescueAt = cleanTs(raw.lastRescueAt);
+    base.rescueWindowStart = cleanTs(raw.rescueWindowStart);
+    base.rescueEarnedWindow = Math.max(0, Math.floor(Number(raw.rescueEarnedWindow) || 0));
+
+    if (Array.isArray(raw.usedExports)) {
+      const seen = new Set();
+      const out = [];
+      for (let i = 0; i < raw.usedExports.length; i++) {
+        const id = String(raw.usedExports[i] || '').trim();
+        if (id && !seen.has(id)) {
+          seen.add(id);
+          out.push(id);
+        }
+      }
+      base.usedExports = out.slice(-MAX_USED_EXPORTS);
+    }
+
+    if (raw.highestRevByProfile && typeof raw.highestRevByProfile === 'object') {
+      const map = {};
+      Object.keys(raw.highestRevByProfile).slice(0, 40).forEach((pid) => {
+        const rev = Math.floor(Number(raw.highestRevByProfile[pid]) || 0);
+        if (pid && rev > 0) map[pid] = rev;
+      });
+      base.highestRevByProfile = map;
+    }
+
+    return base;
+  }
+
+  function mergeGuards(a, b) {
+    const ga = sanitizeGuard(a);
+    const gb = sanitizeGuard(b);
+    const merged = createDefaultGuard();
+
+    merged.maxSeenTs = Math.max(ga.maxSeenTs, gb.maxSeenTs, Date.now());
+    merged.lastHourlyAt = Math.max(ga.lastHourlyAt, gb.lastHourlyAt);
+    merged.lastDailyAt = Math.max(ga.lastDailyAt, gb.lastDailyAt);
+    // Seria odpowiada nowszemu lastDailyAt (lub większej przy remisie)
+    if (ga.lastDailyAt > gb.lastDailyAt) merged.dailyStreak = ga.dailyStreak;
+    else if (gb.lastDailyAt > ga.lastDailyAt) merged.dailyStreak = gb.dailyStreak;
+    else merged.dailyStreak = Math.max(ga.dailyStreak, gb.dailyStreak);
+
+    merged.lastBailoutAt = Math.max(ga.lastBailoutAt, gb.lastBailoutAt);
+    merged.lastRescueAt = Math.max(ga.lastRescueAt, gb.lastRescueAt);
+    if (ga.rescueWindowStart >= gb.rescueWindowStart) {
+      merged.rescueWindowStart = ga.rescueWindowStart;
+      merged.rescueEarnedWindow = ga.rescueWindowStart === gb.rescueWindowStart
+        ? Math.max(ga.rescueEarnedWindow, gb.rescueEarnedWindow)
+        : ga.rescueEarnedWindow;
+    } else {
+      merged.rescueWindowStart = gb.rescueWindowStart;
+      merged.rescueEarnedWindow = gb.rescueEarnedWindow;
+    }
+
+    const expSet = new Set([...ga.usedExports, ...gb.usedExports]);
+    merged.usedExports = Array.from(expSet).slice(-MAX_USED_EXPORTS);
+
+    const revMap = Object.assign({}, ga.highestRevByProfile);
+    Object.keys(gb.highestRevByProfile).forEach((pid) => {
+      revMap[pid] = Math.max(revMap[pid] || 0, gb.highestRevByProfile[pid] || 0);
+    });
+    merged.highestRevByProfile = revMap;
+
+    return merged;
   }
 
   function createDefaultState() {
     const now = Date.now();
+    const pid = (window.VaultRng && typeof window.VaultRng.generateUuid === 'function')
+      ? window.VaultRng.generateUuid()
+      : `prof_${now.toString(36)}`;
+
     return {
       schemaVersion: SCHEMA_VERSION,
-      profileId: makeId('prf'),
-      rev: 1,
+      profileId: pid,
+      rev: 0,
       createdAt: now,
       updatedAt: now,
       maxSeenTs: now,
-      welcomeAccepted: false,
+      importedFromExternalAt: 0,
+      clockTamperDetected: false,
       level: 1,
       xp: 0,
-      balances: getDefaultBalances(),
+      wallets: { MC: 250, SH: 0, CR: 0, NV: 0, ST: 0 },
       timers: {
         lastHourlyAt: 0,
         lastDailyAt: 0,
         dailyStreak: 0,
         lastBailoutAt: 0,
-        bailoutDayKey: '',
-        bailoutCountToday: 0
+        lastRescueAt: 0,
+        rescueWindowStart: 0,
+        rescueEarnedWindow: 0
       },
       inventory: [],
-      collection: {},
+      collection: [],
+      craftedMegas: [],
       stats: {
-        openedTotal: 0,
+        casesOpened: 0,
+        packsOpened: 0,
+        scratchPlayed: 0,
         gamesPlayed: 0,
-        totalEarnedMc: 0,
-        totalSpentMc: 0,
-        bestDrop: null,
-        forgeSuccess: 0,
-        forgeFail: 0,
-        contractsDone: 0,
         upgradesWon: 0,
-        upgradesLost: 0
+        upgradesLost: 0,
+        contractsDone: 0,
+        megasCrafted: 0,
+        bestDropMc: 0,
+        bestDropId: null,
+        totalSpentMc: 0,
+        totalEarnedMc: 0
       },
-      history: [],
-      activeSession: null,
       settings: {
-        animLevel: 'full', // 'off' | 'medium' | 'full'
+        animLevel: 'full',
+        themeSync: true,
+        fastOpen: false,
         soundMaster: 0.7,
         soundUi: true,
         soundGames: true,
-        themeSync: true,
-        fastOpen: false
-      }
+        welcomeAccepted: false
+      },
+      activeSession: null,
+      history: [],
+      auditLog: []
     };
   }
 
-  function clampInt(val, min = 0, max = 999999999999) {
-    const n = Math.floor(Number(val));
-    if (!Number.isFinite(n)) return min;
-    return Math.min(max, Math.max(min, n));
-  }
-
-  function sanitizeInventoryItem(raw, seenUids) {
-    if (!raw || typeof raw !== 'object') return null;
-    const itemId = String(raw.itemId || '').trim();
-    if (!itemId) return null;
-
-    const Cat = getCatalog();
-    const def = Cat && typeof Cat.getItem === 'function' ? Cat.getItem(itemId) : null;
-
-    let uid = String(raw.uid || '').trim();
-    if (!uid || seenUids.has(uid)) {
-      uid = makeId('itm');
-    }
-    seenUids.add(uid);
-
-    const validFinishes = ['standard', 'foil', 'holo', 'gold'];
-    const finish = validFinishes.includes(raw.finish) ? raw.finish : 'standard';
-
-    const validRarities = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'];
-    const rarity = validRarities.includes(raw.rarity)
-      ? raw.rarity
-      : (def ? def.rarity : 'common');
-
-    const validCurrencies = (Cat && Cat.CURRENCY_ORDER) || ['MC', 'SH', 'CR', 'NV', 'ST'];
-    const sellCurrency = validCurrencies.includes(raw.sellCurrency)
-      ? raw.sellCurrency
-      : (def ? def.sellCurrency : 'MC');
-
-    const floatRaw = Number(raw.float);
-    const floatVal = Number.isFinite(floatRaw)
-      ? Math.min(0.9999, Math.max(0.0001, Math.round(floatRaw * 10000) / 10000))
-      : 0.5;
-
-    return {
-      uid,
-      itemId,
-      rarity,
-      kind: String(raw.kind || (def ? def.kind : 'item')),
-      finish,
-      float: floatVal,
-      floatTier: String(raw.floatTier || 'standard'),
-      serial: String(raw.serial || 'MV-0000-0000').slice(0, 32),
-      sellCurrency,
-      value: clampInt(raw.value, 1, 1000000000),
-      salvageValue: clampInt(raw.salvageValue, 1, 100000000),
-      obtainedAt: clampInt(raw.obtainedAt, 0, Date.now() + 86400000),
-      locked: Boolean(raw.locked),
-      source: String(raw.source || 'drop').slice(0, 48)
-    };
-  }
-
-  function migrateAndSanitize(raw) {
+  function sanitizeState(raw) {
     const base = createDefaultState();
     if (!raw || typeof raw !== 'object') return base;
 
-    const now = Date.now();
-    const out = base;
+    const Catalog = window.VaultCatalog;
+    const cleanNonNegInt = (v, fallback = 0) => {
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 ? Math.floor(n) : fallback;
+    };
 
-    out.schemaVersion = SCHEMA_VERSION;
-    out.profileId = (typeof raw.profileId === 'string' && raw.profileId.trim())
-      ? raw.profileId.trim().slice(0, 64)
+    base.schemaVersion = SCHEMA_VERSION;
+    base.profileId = typeof raw.profileId === 'string' && raw.profileId.length >= 6
+      ? raw.profileId.slice(0, 64)
       : base.profileId;
+    base.rev = cleanNonNegInt(raw.rev, 0);
+    base.createdAt = cleanNonNegInt(raw.createdAt, base.createdAt) || base.createdAt;
+    base.updatedAt = cleanNonNegInt(raw.updatedAt, base.updatedAt) || base.updatedAt;
+    base.maxSeenTs = Math.max(Date.now(), cleanNonNegInt(raw.maxSeenTs, base.maxSeenTs));
+    base.importedFromExternalAt = cleanNonNegInt(raw.importedFromExternalAt, 0);
+    base.clockTamperDetected = Boolean(raw.clockTamperDetected);
 
-    out.rev = clampInt(raw.rev, 1, 999999999);
-    out.createdAt = clampInt(raw.createdAt || now, 1577836800000, now + 86400000 * 365 * 50);
-    out.updatedAt = clampInt(raw.updatedAt || now, out.createdAt, now + 86400000 * 365 * 50);
-    out.maxSeenTs = Math.max(
-      out.createdAt,
-      clampInt(raw.maxSeenTs || out.updatedAt, 0, now + 86400000 * 365 * 50)
-    );
+    base.level = Math.max(1, Math.min(999, cleanNonNegInt(raw.level, 1)));
+    base.xp = cleanNonNegInt(raw.xp, 0);
 
-    out.welcomeAccepted = Boolean(raw.welcomeAccepted);
-    out.level = clampInt(raw.level, 1, 9999);
-    out.xp = clampInt(raw.xp, 0, 999999999);
-
-    // Waluty
-    const Cat = getCatalog();
-    const codes = (Cat && Cat.CURRENCY_ORDER) || ['MC', 'SH', 'CR', 'NV', 'ST'];
-    const rawBal = raw.balances && typeof raw.balances === 'object' ? raw.balances : {};
-    out.balances = {};
-    codes.forEach((code) => {
-      out.balances[code] = clampInt(rawBal[code], 0, 999999999999);
+    // Portfele (odrzucenie NaN, Infinity, wartości ujemnych i nieznanych walut)
+    const walletKeys = Catalog ? Object.keys(Catalog.CURRENCIES) : ['MC', 'SH', 'CR', 'NV', 'ST'];
+    walletKeys.forEach((code) => {
+      const v = raw.wallets && raw.wallets[code] !== undefined ? raw.wallets[code] : (code === 'MC' ? 250 : 0);
+      base.wallets[code] = Math.min(1e12, cleanNonNegInt(v, 0));
     });
 
     // Timery
-    const rt = raw.timers && typeof raw.timers === 'object' ? raw.timers : {};
-    out.timers = {
-      lastHourlyAt: clampInt(rt.lastHourlyAt, 0),
-      lastDailyAt: clampInt(rt.lastDailyAt, 0),
-      dailyStreak: clampInt(rt.dailyStreak, 0, 3650),
-      lastBailoutAt: clampInt(rt.lastBailoutAt, 0),
-      bailoutDayKey: typeof rt.bailoutDayKey === 'string' ? rt.bailoutDayKey.slice(0, 16) : '',
-      bailoutCountToday: clampInt(rt.bailoutCountToday, 0, 100)
-    };
-
-    // Ekwipunek
-    const seenUids = new Set();
-    const rawInv = Array.isArray(raw.inventory) ? raw.inventory : [];
-    out.inventory = [];
-    for (let i = 0; i < rawInv.length && out.inventory.length < MAX_INVENTORY_ITEMS; i++) {
-      const cleanItem = sanitizeInventoryItem(rawInv[i], seenUids);
-      if (cleanItem) out.inventory.push(cleanItem);
+    if (raw.timers && typeof raw.timers === 'object') {
+      base.timers.lastHourlyAt = cleanNonNegInt(raw.timers.lastHourlyAt, 0);
+      base.timers.lastDailyAt = cleanNonNegInt(raw.timers.lastDailyAt, 0);
+      base.timers.dailyStreak = Math.min(10000, cleanNonNegInt(raw.timers.dailyStreak, 0));
+      base.timers.lastBailoutAt = cleanNonNegInt(raw.timers.lastBailoutAt, 0);
+      base.timers.lastRescueAt = cleanNonNegInt(raw.timers.lastRescueAt, 0);
+      base.timers.rescueWindowStart = cleanNonNegInt(raw.timers.rescueWindowStart, 0);
+      base.timers.rescueEarnedWindow = cleanNonNegInt(raw.timers.rescueEarnedWindow, 0);
     }
 
-    // Kolekcja
-    const rawCol = raw.collection && typeof raw.collection === 'object' ? raw.collection : {};
-    out.collection = {};
-    Object.keys(rawCol).forEach((itemId) => {
-      const entry = rawCol[itemId];
-      if (!entry || typeof entry !== 'object') return;
-      const finishes = Array.isArray(entry.finishes)
-        ? Array.from(new Set(entry.finishes.filter((f) => ['standard', 'foil', 'holo', 'gold'].includes(f))))
-        : [];
-      const bf = Number(entry.bestFloat);
-      out.collection[itemId] = {
-        firstAt: clampInt(entry.firstAt || now, 0),
-        count: clampInt(entry.count, 1, 9999999),
-        finishes,
-        bestFloat: Number.isFinite(bf) ? Math.min(0.9999, Math.max(0.0001, bf)) : 0.5
-      };
-    });
+    // Ekwipunek (tylko poprawne itemId istniejące w bieżącym katalogu, unikalne uid, limit pojemności)
+    const validFinishes = new Set(['standard', 'foil', 'holo', 'gold']);
+    if (Array.isArray(raw.inventory)) {
+      const seenUid = new Set();
+      const cleaned = [];
+      for (let i = 0; i < raw.inventory.length && cleaned.length < MAX_INVENTORY; i++) {
+        const it = raw.inventory[i];
+        if (!it || typeof it !== 'object') continue;
+        const itemId = String(it.itemId || '');
+        const def = Catalog ? Catalog.getItem(itemId) : null;
+        if (!def) continue;
+        const uid = typeof it.uid === 'string' && it.uid.length >= 4 && !seenUid.has(it.uid)
+          ? it.uid.slice(0, 64)
+          : window.VaultRng.generateUid('itm');
+        seenUid.add(uid);
+        const finish = validFinishes.has(it.finish) ? it.finish : 'standard';
+        const fl = Number(it.float);
+        const safeFloat = Number.isFinite(fl) ? Math.max(0.0001, Math.min(0.9999, Math.round(fl * 10000) / 10000)) : 0.5;
+        cleaned.push({
+          uid,
+          itemId: def.id,
+          kind: def.kind,
+          rarity: def.rarity,
+          finish,
+          float: safeFloat,
+          locked: Boolean(it.locked),
+          isMega: Boolean(def.isMega),
+          obtainedAt: cleanNonNegInt(it.obtainedAt, base.updatedAt),
+          source: typeof it.source === 'string' ? it.source.slice(0, 32) : 'drop'
+        });
+      }
+      base.inventory = cleaned;
+    }
+
+    // Kolekcja i wytworzone MEGA
+    if (Array.isArray(raw.collection)) {
+      const set = new Set();
+      raw.collection.forEach((id) => {
+        if (typeof id === 'string' && (!Catalog || Catalog.getItem(id))) set.add(id);
+      });
+      base.inventory.forEach((it) => set.add(it.itemId));
+      base.collection = Array.from(set);
+    } else {
+      base.collection = Array.from(new Set(base.inventory.map((it) => it.itemId)));
+    }
+
+    if (Array.isArray(raw.craftedMegas)) {
+      const set = new Set();
+      raw.craftedMegas.forEach((id) => {
+        if (typeof id === 'string' && (!Catalog || Catalog.getItem(id))) set.add(id);
+      });
+      base.craftedMegas = Array.from(set);
+    }
 
     // Statystyki
-    const rs = raw.stats && typeof raw.stats === 'object' ? raw.stats : {};
-    out.stats = {
-      openedTotal: clampInt(rs.openedTotal, 0),
-      gamesPlayed: clampInt(rs.gamesPlayed, 0),
-      totalEarnedMc: clampInt(rs.totalEarnedMc, 0),
-      totalSpentMc: clampInt(rs.totalSpentMc, 0),
-      bestDrop: (rs.bestDrop && typeof rs.bestDrop === 'object' && rs.bestDrop.itemId)
-        ? {
-            itemId: String(rs.bestDrop.itemId),
-            value: clampInt(rs.bestDrop.value, 1),
-            sellCurrency: String(rs.bestDrop.sellCurrency || 'MC'),
-            finish: String(rs.bestDrop.finish || 'standard'),
-            float: Number(rs.bestDrop.float) || 0.5,
-            obtainedAt: clampInt(rs.bestDrop.obtainedAt || now, 0)
-          }
-        : null,
-      forgeSuccess: clampInt(rs.forgeSuccess, 0),
-      forgeFail: clampInt(rs.forgeFail, 0),
-      contractsDone: clampInt(rs.contractsDone, 0),
-      upgradesWon: clampInt(rs.upgradesWon, 0),
-      upgradesLost: clampInt(rs.upgradesLost, 0)
-    };
-
-    // Historia
-    if (Array.isArray(raw.history)) {
-      out.history = raw.history.slice(0, MAX_HISTORY_ITEMS).filter((h) => h && typeof h === 'object');
-    }
-
-    // Aktywna sesja gry wieloetapowej (ochrona przed F5 w Mines/Sejf/Crash)
-    if (raw.activeSession && typeof raw.activeSession === 'object' && typeof raw.activeSession.game === 'string') {
-      out.activeSession = raw.activeSession;
-    } else {
-      out.activeSession = null;
+    if (raw.stats && typeof raw.stats === 'object') {
+      Object.keys(base.stats).forEach((k) => {
+        if (k === 'bestDropId') {
+          base.stats.bestDropId = typeof raw.stats.bestDropId === 'string' ? raw.stats.bestDropId : null;
+        } else {
+          base.stats[k] = cleanNonNegInt(raw.stats[k], 0);
+        }
+      });
     }
 
     // Ustawienia
-    const rset = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
-    const animLevel = ['off', 'medium', 'full'].includes(rset.animLevel) ? rset.animLevel : 'full';
-    const vol = Number(rset.soundMaster);
-    out.settings = {
-      animLevel,
-      soundMaster: Number.isFinite(vol) ? Math.min(1, Math.max(0, vol)) : 0.7,
-      soundUi: typeof rset.soundUi === 'boolean' ? rset.soundUi : true,
-      soundGames: typeof rset.soundGames === 'boolean' ? rset.soundGames : true,
-      themeSync: typeof rset.themeSync === 'boolean' ? rset.themeSync : true,
-      fastOpen: typeof rset.fastOpen === 'boolean' ? rset.fastOpen : false
+    if (raw.settings && typeof raw.settings === 'object') {
+      const anim = raw.settings.animLevel;
+      base.settings.animLevel = (anim === 'off' || anim === 'medium' || anim === 'full') ? anim : 'full';
+      base.settings.themeSync = raw.settings.themeSync !== false;
+      base.settings.fastOpen = Boolean(raw.settings.fastOpen);
+      const vol = Number(raw.settings.soundMaster);
+      base.settings.soundMaster = Number.isFinite(vol) ? Math.max(0, Math.min(1, vol)) : 0.7;
+      base.settings.soundUi = raw.settings.soundUi !== false;
+      base.settings.soundGames = raw.settings.soundGames !== false;
+      base.settings.welcomeAccepted = Boolean(raw.settings.welcomeAccepted);
+    }
+
+    // Aktywna sesja gry (F5 protection)
+    if (raw.activeSession && typeof raw.activeSession === 'object' && typeof raw.activeSession.game === 'string') {
+      base.activeSession = raw.activeSession;
+    }
+
+    // Historia i dziennik anomalii
+    if (Array.isArray(raw.history)) {
+      base.history = raw.history.slice(0, MAX_HISTORY);
+    }
+    if (Array.isArray(raw.auditLog)) {
+      base.auditLog = raw.auditLog.slice(0, MAX_AUDIT_LOG);
+    }
+
+    return base;
+  }
+
+  // Nakłada twarde klamry z niezależnego timersGuard na bieżący stan (nigdy nie pozwala cofnąć czasu bonusów)
+  function applyGuardClampsToState(targetState, guard) {
+    if (!targetState || !guard) return targetState;
+    targetState.maxSeenTs = Math.max(targetState.maxSeenTs || 0, guard.maxSeenTs || 0, Date.now());
+    targetState.timers.lastHourlyAt = Math.max(targetState.timers.lastHourlyAt || 0, guard.lastHourlyAt || 0);
+
+    if ((guard.lastDailyAt || 0) > (targetState.timers.lastDailyAt || 0)) {
+      targetState.timers.lastDailyAt = guard.lastDailyAt;
+      targetState.timers.dailyStreak = Math.max(targetState.timers.dailyStreak || 0, guard.dailyStreak || 0);
+    }
+    targetState.timers.lastBailoutAt = Math.max(targetState.timers.lastBailoutAt || 0, guard.lastBailoutAt || 0);
+    targetState.timers.lastRescueAt = Math.max(targetState.timers.lastRescueAt || 0, guard.lastRescueAt || 0);
+    if ((guard.rescueWindowStart || 0) > (targetState.timers.rescueWindowStart || 0)) {
+      targetState.timers.rescueWindowStart = guard.rescueWindowStart;
+      targetState.timers.rescueEarnedWindow = guard.rescueEarnedWindow;
+    } else if ((guard.rescueWindowStart || 0) === (targetState.timers.rescueWindowStart || 0)) {
+      targetState.timers.rescueEarnedWindow = Math.max(
+        targetState.timers.rescueEarnedWindow || 0,
+        guard.rescueEarnedWindow || 0
+      );
+    }
+    return targetState;
+  }
+
+  function syncGuardFromState(srcState) {
+    if (!srcState) return;
+    if (!timersGuard) timersGuard = createDefaultGuard();
+
+    timersGuard.maxSeenTs = Math.max(timersGuard.maxSeenTs || 0, srcState.maxSeenTs || 0, Date.now());
+    timersGuard.lastHourlyAt = Math.max(timersGuard.lastHourlyAt || 0, srcState.timers.lastHourlyAt || 0);
+    if ((srcState.timers.lastDailyAt || 0) >= (timersGuard.lastDailyAt || 0)) {
+      timersGuard.lastDailyAt = srcState.timers.lastDailyAt || 0;
+      timersGuard.dailyStreak = srcState.timers.dailyStreak || 0;
+    }
+    timersGuard.lastBailoutAt = Math.max(timersGuard.lastBailoutAt || 0, srcState.timers.lastBailoutAt || 0);
+    timersGuard.lastRescueAt = Math.max(timersGuard.lastRescueAt || 0, srcState.timers.lastRescueAt || 0);
+    timersGuard.rescueWindowStart = Math.max(timersGuard.rescueWindowStart || 0, srcState.timers.rescueWindowStart || 0);
+    timersGuard.rescueEarnedWindow = srcState.timers.rescueEarnedWindow || 0;
+
+    if (srcState.profileId && srcState.rev > 0) {
+      timersGuard.highestRevByProfile[srcState.profileId] = Math.max(
+        timersGuard.highestRevByProfile[srcState.profileId] || 0,
+        srcState.rev
+      );
+    }
+  }
+
+  // --- ZAPIS SYNCHRONICZNY (PAGEHIDE / MOBILE) I ASYNCHRONICZNY (IDB + GCM) ---
+  function flushSync() {
+    if (!state || tabLocked || !window.VaultCrypto) return false;
+    syncGuardFromState(state);
+
+    let ok = true;
+    try {
+      const packedGuard = window.VaultCrypto.packSyncGuard(timersGuard);
+      safeLsSet(LS_GUARD_KEY, packedGuard);
+    } catch (e) {
+      ok = false;
+    }
+
+    try {
+      const packedSnap = window.VaultCrypto.packSyncSnapshot(state);
+      safeLsSet(LS_SYNC_STATE_KEY, packedSnap);
+    } catch (e) {
+      ok = false;
+    }
+
+    return ok;
+  }
+
+  async function persistAsync(backupGcm = false) {
+    if (!state || tabLocked || !window.VaultCrypto) return;
+    syncGuardFromState(state);
+
+    try {
+      const packedGuard = window.VaultCrypto.packSyncGuard(timersGuard);
+      safeLsSet(LS_GUARD_KEY, packedGuard);
+      await idbSet('timersGuard', packedGuard);
+    } catch (e) {}
+
+    try {
+      const encrypted = await window.VaultCrypto.encryptLocalState(state);
+      await idbSet('stateGcm', encrypted);
+      if (backupGcm) {
+        safeLsSet(LS_GCM_STATE_KEY, encrypted);
+      }
+    } catch (e) {}
+  }
+
+  function schedulePersist(opts = {}) {
+    // Zawsze najpierw zapis synchroniczny dla 100% odporności na nagłe zamknięcie / cofnięcie na mobile
+    flushSync();
+
+    if (opts.immediate) {
+      clearTimeout(asyncSaveTimer);
+      asyncSaveTimer = null;
+      persistAsync(Boolean(opts.backup));
+      return;
+    }
+
+    clearTimeout(asyncSaveTimer);
+    asyncSaveTimer = setTimeout(() => {
+      asyncSaveTimer = null;
+      persistAsync(Boolean(opts.backup));
+    }, 350);
+  }
+
+  // --- ODCZYT ZE WSZYSTKICH ŹRÓDEŁ (LS SYNC + LS GCM + IDB) ---
+  async function loadTimersGuard() {
+    const Crypto = window.VaultCrypto;
+    let gLs = null;
+    let gIdb = null;
+
+    const rawLs = safeLsGet(LS_GUARD_KEY);
+    if (rawLs && Crypto) {
+      const parsed = Crypto.unpackSyncGuard(rawLs);
+      if (parsed.ok) gLs = parsed.data;
+    }
+
+    const rawIdb = await idbGet('timersGuard');
+    if (rawIdb && Crypto) {
+      const parsed = Crypto.unpackSyncGuard(rawIdb);
+      if (parsed.ok) gIdb = parsed.data;
+    }
+
+    if (gLs && gIdb) return mergeGuards(gLs, gIdb);
+    if (gLs) return sanitizeGuard(gLs);
+    if (gIdb) return sanitizeGuard(gIdb);
+    return createDefaultGuard();
+  }
+
+  async function loadBestAvailableState() {
+    const Crypto = window.VaultCrypto;
+    const candidates = [];
+
+    const tryCandidate = async (raw, label) => {
+      if (!raw || !Crypto) return;
+      const res = await Crypto.decryptLocalState(raw);
+      if (res.ok && res.state) {
+        candidates.push({
+          label,
+          state: sanitizeState(res.state)
+        });
+      }
     };
 
-    return out;
-  }
+    await tryCandidate(safeLsGet(LS_SYNC_STATE_KEY), 'ls_sync');
+    await tryCandidate(safeLsGet(LS_GCM_STATE_KEY), 'ls_gcm');
+    await tryCandidate(await idbGet('stateGcm'), 'idb_gcm');
 
-  // --- STAN WEWNĘTRZNY MODUŁU ---
-  let state = createDefaultState();
-  let initialized = false;
-  let recoveredFromBackup = false;
-  let clockTampered = false;
-  let tabLocked = false;
-  let lastSavedRev = 0;
+    if (candidates.length === 0) {
+      return createDefaultState();
+    }
 
-  const tabId = makeId('tab');
-  let broadcastChannel = null;
-
-  const stateListeners = new Set();
-  const tabLockListeners = new Set();
-
-  // Kolejka sekwencyjnego zapisu (chroni przed wyścigiem asynchronicznego AES)
-  let saveRunning = false;
-  let pendingWriteBackup = false;
-  let debounceTimer = null;
-  let saveWaiters = [];
-
-  function notifyStateListeners(reason) {
-    stateListeners.forEach((cb) => {
-      try { cb(state, reason); } catch (e) {}
+    // Wybieramy snapshot o najwyższej rewizji (lub najnowszym updatedAt przy remisie)
+    candidates.sort((a, b) => {
+      const revDiff = (b.state.rev || 0) - (a.state.rev || 0);
+      if (revDiff !== 0) return revDiff;
+      return (b.state.updatedAt || 0) - (a.state.updatedAt || 0);
     });
+
+    return candidates[0].state;
   }
 
-  function notifyTabLock(locked) {
-    if (tabLocked === locked) return;
-    tabLocked = locked;
-    tabLockListeners.forEach((cb) => {
-      try { cb(tabLocked); } catch (e) {}
-    });
+  // --- BLOKADA WIELOKROTNYCH KART (BROADCASTCHANNEL + LEASE) ---
+  function writeTabLease() {
+    if (tabLocked) return;
+    safeLsSet(LS_TAB_LEASE_KEY, JSON.stringify({ tabId: TAB_ID, ts: Date.now() }));
   }
 
-  // --- STRAŻNIK ZEGARA SYSTEMOWEGO ---
-  function getClockRollbackTolerance() {
-    const Cat = getCatalog();
-    return (Cat && Cat.ECONOMY_CONFIG && Cat.ECONOMY_CONFIG.maxClockRollbackMs) || (2 * 60 * 1000);
-  }
-
-  function updateClockGuard() {
-    const now = Date.now();
-    const tolerance = getClockRollbackTolerance();
-    if (now + tolerance < state.maxSeenTs) {
-      clockTampered = true;
-    } else {
-      clockTampered = false;
-      if (now > state.maxSeenTs) {
-        state.maxSeenTs = now;
-      }
-    }
-    return !clockTampered;
-  }
-
-  // --- SYNCHRONIZACJA WIELOKROTNYCH KART ---
-  function broadcastClaim() {
-    const payload = { type: 'CLAIM', tabId, ts: Date.now() };
-    safeLsSet(LS_TAB_CLAIM_KEY, JSON.stringify(payload));
-    if (broadcastChannel) {
-      try { broadcastChannel.postMessage(payload); } catch (e) {}
-    }
-  }
-
-  function handleIncomingTabMessage(msg) {
-    if (!msg || typeof msg !== 'object') return;
-    if (msg.type === 'CLAIM' && msg.tabId && msg.tabId !== tabId) {
-      notifyTabLock(true);
-    }
-  }
-
-  function initMultiTabGuard() {
-    if (typeof window === 'undefined') return;
+  function setupMultiTabGuard() {
+    writeTabLease();
 
     if (typeof window.BroadcastChannel === 'function') {
       try {
-        broadcastChannel = new window.BroadcastChannel(CHANNEL_NAME);
-        broadcastChannel.onmessage = (ev) => handleIncomingTabMessage(ev.data);
+        bc = new BroadcastChannel(BC_CHANNEL_NAME);
+        bc.onmessage = (ev) => {
+          const msg = ev && ev.data;
+          if (!msg || msg.tabId === TAB_ID) return;
+          if (msg.type === 'CLAIM_ACTIVE') {
+            tabLocked = true;
+            emit('tab:locked', { owner: msg.tabId });
+          } else if (msg.type === 'PING' && !tabLocked) {
+            bc.postMessage({ type: 'CLAIM_ACTIVE', tabId: TAB_ID });
+          }
+        };
+        // Nowo otwarta karta przejmuje aktywną sesję i blokuje starszą
+        bc.postMessage({ type: 'CLAIM_ACTIVE', tabId: TAB_ID });
       } catch (e) {
-        broadcastChannel = null;
+        bc = null;
       }
     }
 
     window.addEventListener('storage', (ev) => {
-      if (ev.key === LS_TAB_CLAIM_KEY && ev.newValue) {
-        try {
-          handleIncomingTabMessage(JSON.parse(ev.newValue));
-        } catch (e) {}
-      }
-    });
-
-    // Ostrzeżenie przed zamknięciem karty podczas aktywnej rundy gry lub niezapisanej zmiany
-    window.addEventListener('beforeunload', (ev) => {
-      if (!tabLocked && (state.activeSession || state.rev > lastSavedRev)) {
-        ev.preventDefault();
-        ev.returnValue = '';
-      }
-    });
-
-    broadcastClaim();
-  }
-
-  // --- ODCZYT I ODZYSKIWANIE Z 4 ŹRÓDEŁ (LS primary, IDB primary, LS backup, IDB backup) ---
-  async function loadBestAvailableState() {
-    const Crypto = getCrypto();
-    if (!Crypto) {
-      return { state: createDefaultState(), recovered: false, fresh: true };
-    }
-
-    const [lsPrim, idbPrim, lsBack, idbBack] = await Promise.all([
-      Promise.resolve(safeLsGet(LS_PRIMARY_KEY)),
-      idbGet(IDB_KEY_PRIMARY),
-      Promise.resolve(safeLsGet(LS_BACKUP_KEY)),
-      idbGet(IDB_KEY_BACKUP)
-    ]);
-
-    const sources = [
-      { name: 'ls_primary', raw: lsPrim, isBackup: false },
-      { name: 'idb_primary', raw: idbPrim, isBackup: false },
-      { name: 'ls_backup', raw: lsBack, isBackup: true },
-      { name: 'idb_backup', raw: idbBack, isBackup: true }
-    ];
-
-    const candidates = [];
-    let primaryCorrupted = false;
-
-    for (const src of sources) {
-      if (!src.raw) continue;
-      const res = await Crypto.decryptLocal(src.raw);
-      if (res.ok && res.data) {
-        const clean = migrateAndSanitize(res.data);
-        candidates.push({
-          name: src.name,
-          isBackup: src.isBackup,
-          state: clean,
-          rev: clean.rev,
-          updatedAt: clean.updatedAt
-        });
-      } else if (!src.isBackup) {
-        primaryCorrupted = true;
-      }
-    }
-
-    if (candidates.length === 0) {
-      return { state: createDefaultState(), recovered: false, fresh: true };
-    }
-
-    // Wybór najnowszego poprawnego zapisu (najwyższe rev, a przy remisie updatedAt)
-    candidates.sort((a, b) => (b.rev - a.rev) || (b.updatedAt - a.updatedAt));
-    const winner = candidates[0];
-    const usedRecovery = winner.isBackup || (primaryCorrupted && winner.name !== 'ls_primary');
-
-    return {
-      state: winner.state,
-      recovered: usedRecovery,
-      fresh: false
-    };
-  }
-
-  // --- SEKWENCYJNY ZAPIS DO LOCALSTORAGE I INDEXEDDB ---
-  async function flushSaveLoop() {
-    if (saveRunning) return;
-    if (tabLocked) {
-      const w = saveWaiters;
-      saveWaiters = [];
-      w.forEach((fn) => fn(false));
-      return;
-    }
-
-    const Crypto = getCrypto();
-    if (!Crypto) return;
-
-    saveRunning = true;
-    try {
-      while (!tabLocked && (state.rev > lastSavedRev || pendingWriteBackup)) {
-        const targetRev = state.rev;
-        const shouldBackup = pendingWriteBackup;
-        pendingWriteBackup = false;
-
-        // Klon stanu w momencie zapisu
-        const snapshot = JSON.parse(JSON.stringify(state));
-        const encrypted = await Crypto.encryptLocal(snapshot);
-
-        if (tabLocked) break;
-
-        safeLsSet(LS_PRIMARY_KEY, encrypted);
-        await idbSet(IDB_KEY_PRIMARY, encrypted);
-
-        if (shouldBackup) {
-          safeLsSet(LS_BACKUP_KEY, encrypted);
-          await idbSet(IDB_KEY_BACKUP, encrypted);
+      if (ev.key !== LS_TAB_LEASE_KEY || !ev.newValue) return;
+      try {
+        const lease = JSON.parse(ev.newValue);
+        if (lease && lease.tabId && lease.tabId !== TAB_ID) {
+          tabLocked = true;
+          emit('tab:locked', { owner: lease.tabId });
         }
+      } catch (e) {}
+    });
 
-        lastSavedRev = targetRev;
+    clearInterval(heartbeatTimer);
+    heartbeatTimer = setInterval(() => {
+      if (!tabLocked && !document.hidden) {
+        writeTabLease();
       }
-    } catch (e) {
-      // Błąd zapisu (np. pełny quota localStorage) — stan pozostaje w pamięci i IDB
-    } finally {
-      saveRunning = false;
-      const waiters = saveWaiters;
-      saveWaiters = [];
-      waiters.forEach((fn) => fn(!tabLocked));
-    }
+    }, TAB_HEARTBEAT_MS);
   }
 
-  function saveNow(options = {}) {
-    if (tabLocked) return Promise.resolve(false);
-    if (debounceTimer) {
-      clearTimeout(debounceTimer);
-      debounceTimer = null;
+  async function takeOverTab() {
+    tabLocked = false;
+    // Wczytujemy najświeższy stan z pamięci (żeby nie nadpisać postępu z poprzedniej karty!)
+    timersGuard = await loadTimersGuard();
+    const fresh = await loadBestAvailableState();
+    applyGuardClampsToState(fresh, timersGuard);
+    state = fresh;
+    writeTabLease();
+    if (bc) {
+      try { bc.postMessage({ type: 'CLAIM_ACTIVE', tabId: TAB_ID }); } catch (e) {}
     }
-    if (options.backup) pendingWriteBackup = true;
-    return new Promise((resolve) => {
-      saveWaiters.push(resolve);
-      flushSaveLoop();
+    emit('tab:active', { tabId: TAB_ID });
+    emit('state:change', { reason: 'takeover', state });
+    return { ok: true };
+  }
+
+  function isTabLocked() {
+    return tabLocked;
+  }
+
+  // --- ZDARZENIA CYKLU ŻYCIA STRONY (KLUCZOWE DLA MOBILE) ---
+  function bindLifecycleFlush() {
+    const emergencyFlush = () => {
+      if (!tabLocked && state) {
+        state.maxSeenTs = Math.max(state.maxSeenTs || 0, Date.now());
+        flushSync();
+      }
+    };
+
+    window.addEventListener('pagehide', emergencyFlush);
+    window.addEventListener('beforeunload', emergencyFlush);
+    document.addEventListener('freeze', emergencyFlush);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        emergencyFlush();
+      } else if (state && !tabLocked) {
+        // Po powrocie do karty weryfikujemy czy inna karta nie przejęła lease i czy zegar się nie cofnął
+        try {
+          const rawLease = safeLsGet(LS_TAB_LEASE_KEY);
+          if (rawLease) {
+            const lease = JSON.parse(rawLease);
+            if (lease && lease.tabId && lease.tabId !== TAB_ID && (Date.now() - lease.ts) < TAB_LEASE_MS * 2) {
+              tabLocked = true;
+              emit('tab:locked', { owner: lease.tabId });
+              return;
+            }
+          }
+        } catch (e) {}
+        checkClockAndSyncGuard();
+      }
     });
   }
 
-  function scheduleSave(delayMs = 250, options = {}) {
-    if (tabLocked) return;
-    if (options.backup) pendingWriteBackup = true;
-    if (debounceTimer) clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(() => {
-      debounceTimer = null;
-      flushSaveLoop();
-    }, delayMs);
+  function checkClockAndSyncGuard() {
+    if (!state) return;
+    const now = Date.now();
+    const maxTs = Math.max(state.maxSeenTs || 0, timersGuard ? timersGuard.maxSeenTs : 0);
+    // Tolerancja 90 sekund na drobne korekty NTP
+    if (now < maxTs - 90000) {
+      if (!state.clockTamperDetected) {
+        state.clockTamperDetected = true;
+        recordAudit('clock_tamper', { now, maxTs });
+        flushSync();
+      }
+    } else {
+      state.clockTamperDetected = false;
+      state.maxSeenTs = Math.max(maxTs, now);
+      if (timersGuard) timersGuard.maxSeenTs = state.maxSeenTs;
+    }
   }
 
-  // --- PUBLICZNE OPERACJE NA STANIE ---
+  // --- DZIENNIK ANOMALII ---
+  function recordAudit(type, detail = {}) {
+    if (!state) return;
+    if (!Array.isArray(state.auditLog)) state.auditLog = [];
+    state.auditLog.unshift({
+      ts: Date.now(),
+      type: String(type || 'info'),
+      detail
+    });
+    if (state.auditLog.length > MAX_AUDIT_LOG) {
+      state.auditLog.length = MAX_AUDIT_LOG;
+    }
+  }
+
+  // --- INICJALIZACJA ---
   async function init() {
-    if (initialized) {
-      return { state, recoveredFromBackup, clockTampered };
-    }
+    if (initialized) return state;
+    timersGuard = await loadTimersGuard();
+    state = await loadBestAvailableState();
+    applyGuardClampsToState(state, timersGuard);
+    checkClockAndSyncGuard();
 
-    initMultiTabGuard();
-    const loaded = await loadBestAvailableState();
-    state = loaded.state;
-    recoveredFromBackup = loaded.recovered;
-    updateClockGuard();
-    lastSavedRev = loaded.fresh ? 0 : state.rev;
+    setupMultiTabGuard();
+    bindLifecycleFlush();
+
     initialized = true;
-
-    // Przy pierwszym uruchomieniu lub po odzyskaniu z kopii od razu synchronizujemy wszystkie 4 sloty
-    if (loaded.fresh || loaded.recovered) {
-      await saveNow({ backup: true });
-    }
-
-    notifyStateListeners('init');
-    return { state, recoveredFromBackup, clockTampered };
+    schedulePersist({ immediate: true, backup: true });
+    emit('state:ready', state);
+    return state;
   }
 
-  // Główna funkcja mutująca stan (atomowy commit przed animacją)
-  function mutate(mutatorFn, options = {}) {
+  // --- MUTACJE STANU ---
+  function getState() {
+    return state;
+  }
+
+  function mutate(mutatorFn, opts = {}) {
     if (tabLocked) {
       return { ok: false, errorCode: 'TAB_LOCKED' };
     }
-    if (typeof mutatorFn !== 'function') {
-      return { ok: false, errorCode: 'INVALID_MUTATOR' };
+    if (!state || typeof mutatorFn !== 'function') {
+      return { ok: false, errorCode: 'UNKNOWN' };
     }
 
-    updateClockGuard();
     const result = mutatorFn(state);
     if (result === false) {
       return { ok: false, errorCode: 'ABORTED' };
     }
 
-    state.rev = clampInt(state.rev + 1, 1, 999999999);
-    state.updatedAt = Date.now();
-    if (state.updatedAt > state.maxSeenTs && !clockTampered) {
-      state.maxSeenTs = state.updatedAt;
+    const now = Date.now();
+    state.rev = (Number(state.rev) || 0) + 1;
+    state.updatedAt = now;
+    state.maxSeenTs = Math.max(state.maxSeenTs || 0, now);
+
+    // Zabezpieczenie limitu historii
+    if (Array.isArray(state.history) && state.history.length > MAX_HISTORY) {
+      state.history.length = MAX_HISTORY;
     }
 
-    const reason = options.reason || 'mutate';
-    notifyStateListeners(reason);
+    schedulePersist({
+      immediate: opts.immediate !== false,
+      backup: Boolean(opts.backup)
+    });
 
-    if (options.immediate !== false) {
-      saveNow({ backup: Boolean(options.backup) });
-    } else {
-      scheduleSave(options.delayMs || 300, { backup: Boolean(options.backup) });
-    }
+    emit('state:change', {
+      reason: opts.reason || 'mutate',
+      state
+    });
 
-    return { ok: true, result };
-  }
-
-  function createSafetyBackup() {
-    return saveNow({ backup: true });
-  }
-
-  function setActiveSession(sessionObj) {
-    return mutate((s) => {
-      s.activeSession = sessionObj || null;
-    }, { immediate: true, reason: 'session' });
-  }
-
-  function clearActiveSession() {
-    return setActiveSession(null);
+    return { ok: true, state, result };
   }
 
   function updateSettings(partial) {
     if (!partial || typeof partial !== 'object') return { ok: false };
     return mutate((s) => {
-      if (['off', 'medium', 'full'].includes(partial.animLevel)) {
+      if (partial.animLevel && ['off', 'medium', 'full'].includes(partial.animLevel)) {
         s.settings.animLevel = partial.animLevel;
       }
+      if (typeof partial.themeSync === 'boolean') s.settings.themeSync = partial.themeSync;
+      if (typeof partial.fastOpen === 'boolean') s.settings.fastOpen = partial.fastOpen;
       if (typeof partial.soundMaster === 'number' && Number.isFinite(partial.soundMaster)) {
-        s.settings.soundMaster = Math.min(1, Math.max(0, partial.soundMaster));
+        s.settings.soundMaster = Math.max(0, Math.min(1, partial.soundMaster));
       }
       if (typeof partial.soundUi === 'boolean') s.settings.soundUi = partial.soundUi;
       if (typeof partial.soundGames === 'boolean') s.settings.soundGames = partial.soundGames;
-      if (typeof partial.themeSync === 'boolean') s.settings.themeSync = partial.themeSync;
-      if (typeof partial.fastOpen === 'boolean') s.settings.fastOpen = partial.fastOpen;
+      if (typeof partial.welcomeAccepted === 'boolean') s.settings.welcomeAccepted = partial.welcomeAccepted;
+      return true;
     }, { immediate: true, reason: 'settings' });
   }
 
-  function markWelcomeAccepted() {
-    return mutate((s) => {
-      s.welcomeAccepted = true;
-    }, { immediate: true, reason: 'welcome' });
-  }
-
-  function pushHistory(entry) {
-    if (!entry || typeof entry !== 'object') return;
-    mutate((s) => {
-      s.history.unshift({
-        id: makeId('hst'),
-        ts: Date.now(),
-        ...entry
-      });
-      if (s.history.length > MAX_HISTORY_ITEMS) {
-        s.history.length = MAX_HISTORY_ITEMS;
-      }
-    }, { immediate: false, delayMs: 400, reason: 'history' });
-  }
-
-  // --- EKSPORT / IMPORT JEDNEGO PLIKU .TXT ---
-  async function exportToTxt(options = {}) {
-    const Crypto = getCrypto();
-    if (!Crypto) throw new Error('CRYPTO_UNAVAILABLE');
-    await saveNow({ backup: true });
-    return Crypto.exportSaveFile(state, { passphrase: options.passphrase || '' });
-  }
-
-  async function importFromTxt(rawText, options = {}) {
-    if (tabLocked) {
-      return { ok: false, errorCode: 'TAB_LOCKED' };
-    }
-    const Crypto = getCrypto();
-    if (!Crypto) {
+  // --- EKSPORT I IMPORT .TXT Z WIELOWARSTWOWĄ OCHRONĄ ANTY-DUPLIKACYJNĄ ---
+  async function exportToTxt(password = '') {
+    if (!state || !window.VaultCrypto) {
       return { ok: false, errorCode: 'CRYPTO_UNAVAILABLE' };
     }
+    flushSync();
+    return window.VaultCrypto.exportSaveTxt(state, password);
+  }
 
-    const res = await Crypto.importSaveFile(rawText, { passphrase: options.passphrase || '' });
-    if (!res.ok || !res.data) {
+  async function importFromTxt(rawText, password = '') {
+    if (tabLocked) return { ok: false, errorCode: 'TAB_LOCKED' };
+    if (!window.VaultCrypto) return { ok: false, errorCode: 'CRYPTO_UNAVAILABLE' };
+
+    const res = await window.VaultCrypto.importSaveTxt(rawText, password);
+    if (!res.ok) {
+      recordAudit('import_failed', { code: res.errorCode });
+      flushSync();
       return res;
     }
 
-    // Zapisujemy obecny stan jako backup przed nadpisaniem
-    await saveNow({ backup: true });
+    const meta = res.meta;
+    const latestGuard = mergeGuards(timersGuard, await loadTimersGuard());
+    timersGuard = latestGuard;
 
-    const imported = migrateAndSanitize(res.data);
-    // Podbijamy rev ponad dotychczasowy, aby nowo wczytany zapis zawsze wygrywał w synchronizacji
-    imported.rev = Math.max(imported.rev, state.rev) + 1;
-    imported.updatedAt = Date.now();
-    imported.welcomeAccepted = true;
+    // 1. Blokada powtórnego wczytania tego samego pliku eksportu (REPLAY_EXPORT)
+    if (meta.exportId && timersGuard.usedExports.includes(meta.exportId)) {
+      recordAudit('replay_export', { exportId: meta.exportId, rev: meta.rev });
+      flushSync();
+      return { ok: false, errorCode: 'REPLAY_EXPORT' };
+    }
 
-    state = imported;
-    updateClockGuard();
-    await saveNow({ backup: true });
-    notifyStateListeners('import');
+    // 2. Blokada cofnięcia tego samego profilu do starszej rewizji (OLDER_REVISION)
+    const knownMaxRev = timersGuard.highestRevByProfile[meta.profileId] || 0;
+    if (knownMaxRev > 0 && Number(meta.rev) < knownMaxRev) {
+      recordAudit('older_revision', { profileId: meta.profileId, importedRev: meta.rev, knownMaxRev });
+      flushSync();
+      return { ok: false, errorCode: 'OLDER_REVISION' };
+    }
 
-    return { ok: true, state, errorCode: null };
+    // 3. Twarda sanitacja importowanego stanu
+    const importedState = sanitizeState(res.state);
+    const now = Date.now();
+    const exportedAt = Math.max(0, Math.floor(Number(meta.exportedAt) || now));
+
+    // 4. KLUCZOWA OCHRONA ANTY-LOOP DLA BONUSÓW 1H / 24H (nawet po wyczyszczeniu cookies!):
+    //    - Timery nigdy nie mogą spaść poniżej lokalnego timersGuard ani poniżej momentu wygenerowania pliku exportedAt.
+    //    - Dzięki temu cykl: eksport -> wyczyść pamięć -> import -> odbierz bonus -> eksport jest niemożliwy.
+    importedState.maxSeenTs = Math.max(now, importedState.maxSeenTs || 0, timersGuard.maxSeenTs || 0, exportedAt);
+    importedState.timers.lastHourlyAt = Math.max(
+      importedState.timers.lastHourlyAt || 0,
+      timersGuard.lastHourlyAt || 0,
+      exportedAt
+    );
+    importedState.timers.lastDailyAt = Math.max(
+      importedState.timers.lastDailyAt || 0,
+      timersGuard.lastDailyAt || 0,
+      exportedAt
+    );
+    importedState.timers.lastBailoutAt = Math.max(
+      importedState.timers.lastBailoutAt || 0,
+      timersGuard.lastBailoutAt || 0,
+      exportedAt
+    );
+    importedState.timers.lastRescueAt = Math.max(
+      importedState.timers.lastRescueAt || 0,
+      timersGuard.lastRescueAt || 0
+    );
+
+    // Zachowujemy zaakceptowanie ekranu startowego i rejestrujemy import
+    importedState.settings.welcomeAccepted = true;
+    importedState.importedFromExternalAt = now;
+    importedState.rev = Math.max(importedState.rev, knownMaxRev) + 1;
+    importedState.updatedAt = now;
+
+    // Zapisujemy exportId w niezależnym rejestrze zużytych eksportów
+    if (meta.exportId) {
+      timersGuard.usedExports.push(meta.exportId);
+      if (timersGuard.usedExports.length > MAX_USED_EXPORTS) {
+        timersGuard.usedExports = timersGuard.usedExports.slice(-MAX_USED_EXPORTS);
+      }
+    }
+    timersGuard.highestRevByProfile[importedState.profileId] = importedState.rev;
+
+    state = importedState;
+    syncGuardFromState(state);
+    recordAudit('import_ok', { exportId: meta.exportId, rev: state.rev });
+
+    await persistAsync(true);
+    flushSync();
+
+    emit('state:change', { reason: 'import', state });
+    return { ok: true, state, meta };
   }
 
-  async function resetAccount(keepWelcome = true) {
+  // --- RESET KONTA (ZACHOWUJE TIMERSGUARD, ŻEBY RESET NIE BYŁ EXPLOITEM NA BONUSY) ---
+  async function resetAccount() {
     if (tabLocked) return { ok: false, errorCode: 'TAB_LOCKED' };
-    const prevSettings = { ...state.settings };
-    const prevRev = state.rev;
+
     const fresh = createDefaultState();
-    fresh.rev = prevRev + 1;
-    fresh.welcomeAccepted = Boolean(keepWelcome);
-    fresh.settings = prevSettings;
+    fresh.settings.welcomeAccepted = true;
+
+    // Nakładamy bieżący timersGuard + bieżący znacznik na timery, aby reset nie dawał natychmiastowej pętli farmienia
+    syncGuardFromState(state);
+    const now = Date.now();
+    timersGuard.maxSeenTs = Math.max(timersGuard.maxSeenTs || 0, now);
+    applyGuardClampsToState(fresh, timersGuard);
 
     state = fresh;
-    updateClockGuard();
-    await saveNow({ backup: true });
-    notifyStateListeners('reset');
+    recordAudit('account_reset', { ts: now });
+
+    safeLsRemove(LS_SYNC_STATE_KEY);
+    safeLsRemove(LS_GCM_STATE_KEY);
+    await persistAsync(true);
+    flushSync();
+
+    emit('state:change', { reason: 'reset', state });
     return { ok: true, state };
   }
 
-  async function takeOverSession() {
-    // Przejmij kontrolę: najpierw odczytaj najświeższe dane zapisane przez drugą kartę
-    const loaded = await loadBestAvailableState();
-    state = loaded.state;
-    updateClockGuard();
-    lastSavedRev = state.rev;
-    notifyTabLock(false);
-    broadcastClaim();
-    notifyStateListeners('takeover');
-    return { ok: true, state };
+  function getGuardInfo() {
+    return timersGuard ? Object.assign({}, timersGuard) : createDefaultGuard();
   }
 
-  function subscribe(cb) {
-    if (typeof cb === 'function') stateListeners.add(cb);
-    return () => stateListeners.delete(cb);
-  }
-
-  function onTabLockChange(cb) {
-    if (typeof cb === 'function') tabLockListeners.add(cb);
-    return () => tabLockListeners.delete(cb);
-  }
-
-  window.VaultModules.State = {
+  window.VaultState = Object.freeze({
     SCHEMA_VERSION,
+    MAX_INVENTORY,
     init,
-    getState: () => state,
-    isInitialized: () => initialized,
-    isTabLocked: () => tabLocked,
-    isClockTampered: () => {
-      updateClockGuard();
-      return clockTampered;
-    },
-    wasRecoveredFromBackup: () => recoveredFromBackup,
+    getState,
     mutate,
-    saveNow,
-    scheduleSave,
-    createSafetyBackup,
-    setActiveSession,
-    clearActiveSession,
     updateSettings,
-    markWelcomeAccepted,
-    pushHistory,
+    flushSync,
     exportToTxt,
     importFromTxt,
     resetAccount,
-    takeOverSession,
-    subscribe,
-    onTabLockChange
-  };
+    isTabLocked,
+    takeOverTab,
+    on,
+    recordAudit,
+    getGuardInfo
+  });
 })();
