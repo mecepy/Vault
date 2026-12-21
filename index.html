@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="pl" data-anim="full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#07090e" />
+  <title>MECEPY VAULT</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=1" />
+
+  <!-- Krytyczne style strażnika skryptów (działają niezależnie od style.css i JS) -->
+  <style>
+    html.mecepy-guard-lock,
+    body.mecepy-guard-lock {
+      overflow: hidden !important;
+    }
+    .mecepy-guard-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 9998;
+      background: rgba(4, 6, 10, 0.95);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      color: #f3f4f6;
+    }
+    .mecepy-noscript-backdrop {
+      z-index: 9999;
+      background: #07090e;
+    }
+    .mecepy-guard-box {
+      width: 100%;
+      max-width: 500px;
+      background: #10131b;
+      border: 1px solid rgba(248, 113, 113, 0.42);
+      border-radius: 18px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 30px 70px -20px rgba(0, 0, 0, 0.95);
+    }
+    .mecepy-guard-badge {
+      display: inline-flex;
+      align-items: center;
+      width: fit-content;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(248, 113, 113, 0.14);
+      border: 1px solid rgba(248, 113, 113, 0.36);
+      color: #fca5a5;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .mecepy-guard-title {
+      margin: 0;
+      font-size: 1.12rem;
+      font-weight: 700;
+      color: #f3f4f6;
+    }
+    .mecepy-guard-text {
+      margin: 0;
+      font-size: 0.82rem;
+      line-height: 1.55;
+      color: #a1a7b6;
+    }
+    .mecepy-guard-text strong {
+      color: #f3f4f6;
+    }
+    .mecepy-guard-files {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(6, 8, 12, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .mecepy-guard-file {
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(248, 113, 113, 0.14);
+      border: 1px solid rgba(248, 113, 113, 0.32);
+      color: #fecaca;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.73rem;
+    }
+    .mecepy-guard-actions {
+      display: grid;
+      grid-template-columns: 1fr 1.45fr;
+      gap: 9px;
+      padding-top: 4px;
+    }
+    .mecepy-guard-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 0.83rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .mecepy-guard-primary {
+      background: #f3f4f6;
+      border: 1px solid #f3f4f6;
+      color: #07090e;
+      font-weight: 700;
+    }
+    .mecepy-guard-secondary {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #a1a7b6;
+    }
+    @media (max-width: 480px) {
+      .mecepy-guard-actions { grid-template-columns: 1fr; }
+      .mecepy-guard-primary { order: -1; }
+    }
+  </style>
+
+  <script>
+    window.__MECEPY_BLOCKED_SCRIPTS__ = [];
+    window.__mecepyScriptErr = function (file) {
+      if (window.__MECEPY_BLOCKED_SCRIPTS__.indexOf(file) === -1) {
+        window.__MECEPY_BLOCKED_SCRIPTS__.push(file);
+      }
+    };
+  </script>
+</head>
+<body>
+  <!-- WARSTWA 1: Blokada przy wyłączonym JavaScript -->
+  <noscript>
+    <div class="mecepy-guard-backdrop mecepy-noscript-backdrop" role="alertdialog" aria-modal="true">
+      <div class="mecepy-guard-box">
+        <span class="mecepy-guard-badge">Wymagany JavaScript</span>
+        <h2 class="mecepy-guard-title">Włącz obsługę JavaScript, aby uruchomić MECEPY VAULT</h2>
+        <p class="mecepy-guard-text">
+          Przeglądarka lub wtyczka blokuje działanie skryptów. Witryna <strong>nie wyświetla reklam</strong> — skrypty obsługują silnik gry oraz szyfrowany zapis lokalny.
+        </p>
+        <div class="mecepy-guard-actions">
+          <a href="https://mecepy.github.io/" class="mecepy-guard-btn mecepy-guard-secondary">Strona główna</a>
+          <a href="" class="mecepy-guard-btn mecepy-guard-primary">Odśwież stronę</a>
+        </div>
+      </div>
+    </div>
+  </noscript>
+
+  <canvas id="spaceCanvas" aria-hidden="true"></canvas>
+
+  <!-- GÓRNY HUD GRACZA -->
+  <header class="v-hud">
+    <div class="v-hud-inner">
+      <div class="v-hud-left">
+        <a href="https://mecepy.github.io/" class="v-back-btn" data-i18n-title="app.backHome" aria-label="Strona główna">←</a>
+        <div class="v-brand">
+          <div class="v-brand-title">
+            <span class="v-brand-dot" aria-hidden="true"></span>
+            <span data-i18n="app.title">MECEPY VAULT</span>
+          </div>
+          <div class="v-xp-mini">
+            <span class="v-lvl-tag" id="hudLevel">Poz. 1</span>
+            <div class="v-xp-bar" aria-hidden="true"><div class="v-xp-fill" id="hudXpFill"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PASEK 5 WALUT (LONG-PRESS POKAZUJE OPIS WALUTY) -->
+      <div class="v-wallets-bar" id="hudWallets" aria-label="Waluty">
+        <button type="button" class="v-cur-pill" data-currency="MC" style="--cur-col:var(--c-mc);" data-help-key="help.currency.MC" data-help-title-key="currency.MC.name">
+          <span class="v-cur-dot"></span>
+          <span class="v-cur-val" id="hudBalMC">0</span>
+          <span class="v-cur-code" data-i18n="currency.MC.short">MC</span>
+        </button>
+
+        <button type="button" class="v-cur-pill" data-currency="SH" style="--cur-col:var(--c-sh);" data-help-key="help.currency.SH" data-help-title-key="currency.SH.name">
+          <span class="v-cur-dot"></span>
+          <span class="v-cur-val" id="hudBalSH">0</span>
+          <span class="v-cur-code" data-i18n="currency.SH.short">SH</span>
+        </button>
+
+        <button type="button" class="v-cur-pill" data-currency="CR" style="--cur-col:var(--c-cr);" data-help-key="help.currency.CR" data-help-title-key="currency.CR.name">
+          <span class="v-cur-dot"></span>
+          <span class="v-cur-val" id="hudBalCR">0</span>
+          <span class="v-cur-code" data-i18n="currency.CR.short">CR</span>
+        </button>
+
+        <button type="button" class="v-cur-pill" data-currency="NV" style="--cur-col:var(--c-nv);" data-help-key="help.currency.NV" data-help-title-key="currency.NV.name">
+          <span class="v-cur-dot"></span>
+          <span class="v-cur-val" id="hudBalNV">0</span>
+          <span class="v-cur-code" data-i18n="currency.NV.short">NV</span>
+        </button>
+
+        <button type="button" class="v-cur-pill is-hidden" data-currency="ST" style="--cur-col:var(--c-st);" data-help-key="help.currency.ST" data-help-title-key="currency.ST.name">
+          <span class="v-cur-dot"></span>
+          <span class="v-cur-val" id="hudBalST">0</span>
+          <span class="v-cur-code" data-i18n="currency.ST.short">ST</span>
+        </button>
+      </div>
+
+      <!-- PRAWA STRONA HUD -->
+      <div class="v-hud-right">
+        <button type="button" class="v-hud-icon-btn" id="btnHudBonus" data-jump-view="bank" data-i18n-title="nav.bank">
+          <span class="v-alert-dot" aria-hidden="true"></span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg>
+          <span class="v-hud-bonus-label" id="hudBonusText" data-i18n="nav.bank">Bank</span>
+        </button>
+
+        <button type="button" class="v-hud-icon-btn" id="btnHudSettings" data-jump-view="settings" data-i18n-title="nav.settings" aria-label="Ustawienia">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+
+        <div class="v-lang-group" aria-label="Język">
+          <button type="button" class="lang-btn active" data-lang="pl">PL</button>
+          <button type="button" class="lang-btn" data-lang="en">EN</button>
+          <button type="button" class="lang-btn" data-lang="es">ES</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- GŁÓWNY UKŁAD STRONY -->
+  <div class="v-shell">
+    <!-- LEWY PANEL NAWIGACJI (DESKTOP) -->
+    <aside class="v-panel v-sidebar">
+      <div class="v-nav-group">
+        <div class="v-nav-label" data-i18n="app.title">MECEPY VAULT</div>
+
+        <button type="button" class="v-nav-btn active" data-view="shop" data-help-key="help.section.shop" data-help-title-key="nav.shop">
+          <span class="v-nav-left">
+            <span class="v-nav-icon"><svg viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span>
+            <span data-i18n="nav.shop">Sklep</span>
+          </span>
+        </button>
+
+        <button type="button" class="v-nav-btn" data-view="games" data-help-key="help.section.games" data-help-title-key="nav.games">
+          <span class="v-nav-left">
+            <span class="v-nav-icon"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="3"/><path d="M6 12h4"/><path d="M8 10v4"/><circle cx="15.5" cy="11" r="1"/><circle cx="17.5" cy="13" r="1"/></svg></span>
+            <span data-i18n="nav.games">Gry</span>
+          </span>
+        </button>
+
+        <button type="button" class="v-nav-btn" data-view="forge" data-help-key="help.section.forge" data-help-title-key="nav.forge">
+          <span class="v-nav-left">
+            <span class="v-nav-icon"><svg viewBox="0 0 24 24"><path d="M12 2 4 7l8 5 8-5-8-5Z"/><path d="m4 12 8 5 8-5"/><path d="m4 17 8 5 8-5"/></svg></span>
+            <span data-i18n="nav.forge">Kuźnia</span>
+          </span>
+        </button>
+
+        <button type="button" class="v-nav-btn" data-view="bank" data-help-key="help.section.bank" data-help-title-key="nav.bank">
+          <span class="v-nav-left">
+            <span class="v-nav-icon"><svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg></span>
+            <span data-i18n="nav.bank">Bank i Bonusy</span>
+          </span>
+          <span class="v-nav-pill" id="navBankPill" style="display:none;">!</span>
+        </button>
+      </div>
+
+      <div class="v-nav-group">
+        <div class="v-nav-label" data-i18n="nav.profile">Profil</div>
+
+        <button type="button" class="v-nav-btn" data-view="profile" data-help-key="help.section.profile" data-help-title-key="nav.profile">
+          <span class="v-nav-left">
+            <span class="v-nav-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg></span>
+            <span data-i18n="nav.profile">Profil</span>
+          </span>
+          <span class="v-nav-pill" id="navInvPill">0</span>
+        </button>
+
+        <button type="button" class="v-nav-btn" data-view="settings">
+          <span class="v-nav-left">
+            <span class="v-nav-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
+            <span data-i18n="nav.settings">Ustawienia</span>
+          </span>
+        </button>
+      </div>
+
+      <div class="v-season-chip" id="sidebarSeasonChip">
+        <span class="v-season-chip-dot" aria-hidden="true"></span>
+        <span id="sidebarSeasonName"></span>
+      </div>
+    </aside>
+
+    <!-- GŁÓWNY PANEL ROBOCZY -->
+    <main class="v-panel v-main" id="vaultMain">
+
+      <!-- 1. SKLEP (SKRZYNKI, PACZKI KART, ZDRAPKI — HUB + MOUNT) -->
+      <section id="view-shop" class="v-view active">
+        <div class="v-view-head">
+          <div class="v-view-title-wrap">
+            <h1 class="v-view-title" data-i18n="nav.shop">Sklep</h1>
+            <button type="button" class="v-help-dot" data-help-trigger data-help-key="help.section.shop" data-help-title-key="nav.shop" aria-label="Pomoc">?</button>
+          </div>
+          <div class="v-btn-row" id="shopModuleBar" style="display:none;">
+            <button type="button" class="v-btn v-btn-secondary v-btn-sm" id="btnShopBack">← <span data-i18n="action.back">Wróć</span></button>
+          </div>
+        </div>
+
+        <div class="v-grid-auto" id="shopHubGrid"></div>
+        <div id="shopGameMount" style="display:none;flex-direction:column;gap:16px;"></div>
+      </section>
+
+      <!-- 2. GRY I CRAFTING (MINES, CRASH, PLINKO, SEJF, UPGRADER, KONTRAKTY) -->
+      <section id="view-games" class="v-view">
+        <div class="v-view-head">
+          <div class="v-view-title-wrap">
+            <h1 class="v-view-title" data-i18n="nav.games">Gry</h1>
+            <button type="button" class="v-help-dot" data-help-trigger data-help-key="help.section.games" data-help-title-key="nav.games" aria-label="Pomoc">?</button>
+          </div>
+          <div class="v-btn-row" id="gamesModuleBar" style="display:none;">
+            <button type="button" class="v-btn v-btn-secondary v-btn-sm" id="btnGamesBack">← <span data-i18n="action.back">Wróć</span></button>
+          </div>
+        </div>
+
+        <div class="v-grid-auto" id="gamesHubGrid"></div>
+        <div id="gamesGameMount" style="display:none;flex-direction:column;gap:16px;"></div>
+      </section>
+
+      <!-- 3. KUŹNIA WALUT (TRANSMUTACJA + KANTOR 100%) -->
+      <section id="view-forge" class="v-view">
+        <div class="v-view-head">
+          <div class="v-view-title-wrap">
+            <h1 class="v-view-title" data-i18n="forge.title">Kuźnia Walut</h1>
+            <button type="button" class="v-help-dot" data-help-trigger data-help-key="help.section.forge" data-help-title-key="forge.title" aria-label="Pomoc">?</button>
+          </div>
+
+          <div class="v-btn-row">
+            <div class="v-seg" role="tablist">
+              <button type="button" class="v-seg-btn active" data-forge-tab="transmute" data-i18n="forge.tabTransmute">Transmutacja (Ryzyko)</button>
+              <button type="button" class="v-seg-btn" data-forge-tab="exchange" data-i18n="forge.tabExchange">Kantor (100% pewne)</button>
+            </div>
+            <div class="v-seg" aria-label="Mnożnik">
+              <button type="button" class="v-seg-btn active" data-forge-mult="1">1×</button>
+              <button type="button" class="v-seg-btn" data-forge-mult="5">5×</button>
+              <button type="button" class="v-seg-btn" data-forge-mult="10">10×</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="v-grid-2" id="forgeRecipesGrid"></div>
+      </section>
+
+      <!-- 4. BANK I BONUSY (1H / 24H + STREAK / ZASIŁEK AWARYJNY) -->
+      <section id="view-bank" class="v-view">
+        <div class="v-view-head">
+          <div class="v-view-title-wrap">
+            <h1 class="v-view-title" data-i18n="bank.title">Bank i Bonusy</h1>
+            <button type="button" class="v-help-dot" data-help-trigger data-help-key="help.section.bank" data-help-title-key="bank.title" aria-label="Pomoc">?</button>
+          </div>
+        </div>
+
+        <div class="v-box" id="bankClockWarn" style="display:none;border-color:rgba(248,113,113,0.45);background:rgba(248,113,113,0.08);">
+          <div style="font-size:0.84rem;color:var(--v-danger);font-weight:600;" data-i18n="bank.clockTamper">Wykryto cofnięcie zegara systemowego.</div>
+        </div>
+
+        <div class="v-box" id="bankSeasonBanner" style="display:none;border-color:rgba(52,211,153,0.4);background:rgba(52,211,153,0.08);">
+          <div style="font-size:0.86rem;color:var(--v-ok);font-weight:600;" id="bankSeasonText"></div>
+        </div>
+
+        <div class="v-grid-2">
+          <!-- Bonus godzinowy -->
+          <div class="v-reward-card" id="cardHourly">
+            <div class="v-reward-head">
+              <span class="v-reward-title" data-i18n="bank.hourly">Bonus godzinowy</span>
+              <span class="v-reward-timer" id="hourlyTimer">--:--</span>
+            </div>
+            <div class="v-reward-amount" id="hourlyReward"></div>
+            <div style="font-size:0.75rem;color:var(--v-text-muted);" id="hourlyNote"></div>
+            <button type="button" class="v-btn v-btn-ok" id="btnClaimHourly" data-i18n="action.claim">Odbierz</button>
+          </div>
+
+          <!-- Zasiłek awaryjny -->
+          <div class="v-reward-card" id="cardBailout">
+            <div class="v-reward-head">
+              <span class="v-reward-title" data-i18n="bank.bailout">Zasiłek awaryjny</span>
+              <span class="v-reward-timer" id="bailoutTimer">--:--</span>
+            </div>
+            <div class="v-reward-amount" id="bailoutReward"></div>
+            <div style="font-size:0.75rem;color:var(--v-text-muted);" id="bailoutNote"></div>
+            <button type="button" class="v-btn v-btn-secondary" id="btnClaimBailout" data-i18n="action.claim">Odbierz</button>
+          </div>
+        </div>
+
+        <!-- Bonus dzienny + 7-dniowa seria -->
+        <div class="v-reward-card" id="cardDaily">
+          <div class="v-reward-head">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span class="v-reward-title" data-i18n="bank.daily">Bonus dzienny</span>
+              <span class="v-tag" id="dailyStreakBadge">Dzień 1</span>
+            </div>
+            <span class="v-reward-timer" id="dailyTimer">--:--</span>
+          </div>
+          <div class="v-reward-amount" id="dailyReward"></div>
+          <div class="v-streak-track" id="dailyStreakTrack"></div>
+          <button type="button" class="v-btn v-btn-accent" id="btnClaimDaily" style="align-self:flex-start;" data-i18n="action.claim">Odbierz</button>
+        </div>
+      </section>
+
+      <!-- 5. PROFIL (PRZEGLĄD / EKWIPUNEK / KOLEKCJA / ZAPIS .TXT) -->
+      <section id="view-profile" class="v-view">
+        <div class="v-view-head">
+          <div class="v-view-title-wrap">
+            <h1 class="v-view-title" data-i18n="profile.title">Profil gracza</h1>
+            <button type="button" class="v-help-dot" data-help-trigger data-help-key="help.section.profile" data-help-title-key="profile.title" aria-label="Pomoc">?</button>
+          </div>
+
+          <div class="v-seg" role="tablist">
+            <button type="button" class="v-seg-btn active" data-profile-tab="overview" data-i18n="nav.profile">Profil</button>
+            <button type="button" class="v-seg-btn" data-profile-tab="inventory" data-i18n="nav.inventory">Ekwipunek</button>
+            <button type="button" class="v-seg-btn" data-profile-tab="collection" data-i18n="nav.collection">Kolekcja</button>
+            <button type="button" class="v-seg-btn" data-profile-tab="save">.TXT</button>
+          </div>
+        </div>
+
+        <!-- 5A. PRZEGLĄD, WALUTY I STATYSTYKI -->
+        <div id="profPaneOverview" style="display:flex;flex-direction:column;gap:16px;">
+          <div class="v-box">
+            <div class="v-box-head">
+              <div>
+                <div style="font-size:1.1rem;font-weight:700;" id="profLevelVal">Poziom 1</div>
+                <div style="font-size:0.78rem;color:var(--v-text-secondary);" id="profXpText">0 / 120 XP</div>
+              </div>
+              <div style="text-align:right;">
+                <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--v-text-muted);" data-i18n="app.netWorth">Wartość konta</div>
+                <div style="font-size:1.15rem;font-weight:800;color:var(--c-mc);font-variant-numeric:tabular-nums;" id="profNetWorth">0 MC</div>
+              </div>
+            </div>
+            <div class="v-chance-bar">
+              <div class="v-chance-fill" id="profXpFill" style="width:0%;"></div>
+            </div>
+          </div>
+
+          <div class="v-box">
+            <div class="v-box-label" data-i18n="profile.wallets">Portfel walut</div>
+            <div class="v-wallet-grid" id="profWalletsGrid"></div>
+          </div>
+
+          <div class="v-box">
+            <div class="v-box-label" data-i18n="profile.stats">Statystyki</div>
+            <div class="v-stat-grid" id="profStatsGrid"></div>
+          </div>
+        </div>
+
+        <!-- 5B. EKWIPUNEK -->
+        <div id="profPaneInventory" style="display:none;flex-direction:column;gap:14px;">
+          <div class="v-box">
+            <div class="v-toolbar">
+              <input type="search" id="invSearch" class="v-input" style="flex:1;min-width:170px;" data-i18n-ph="profile.searchPh" placeholder="Szukaj przedmiotu..." />
+              <select id="invSort" class="v-select" style="width:auto;min-width:165px;" aria-label="Sortowanie">
+                <option value="newest" data-i18n="profile.sortNewest">Najnowsze</option>
+                <option value="value_desc" data-i18n="profile.sortValueDesc">Wartość: malejąco</option>
+                <option value="value_asc" data-i18n="profile.sortValueAsc">Wartość: rosnąco</option>
+                <option value="rarity" data-i18n="profile.sortRarity">Rzadkość</option>
+                <option value="float" data-i18n="profile.sortFloat">Najniższy Float</option>
+              </select>
+              <select id="invFinishFilter" class="v-select" style="width:auto;min-width:120px;" aria-label="Wykończenie">
+                <option value="all" data-i18n="profile.filterAll">Wszystkie</option>
+                <option value="standard" data-i18n="finish.standard">Standard</option>
+                <option value="foil" data-i18n="finish.foil">Foil</option>
+                <option value="holo" data-i18n="finish.holo">Holo</option>
+                <option value="gold" data-i18n="finish.gold">Gold</option>
+              </select>
+            </div>
+
+            <div class="v-filter-chips" id="invRarityChips"></div>
+
+            <div class="v-box-head">
+              <div class="v-btn-row">
+                <button type="button" class="v-btn v-btn-secondary v-btn-sm v-hold-btn" id="btnInvSellDupes" data-hold-ms="950">
+                  <span data-i18n="action.sellDupes">Sprzedaj duplikaty</span>
+                </button>
+                <button type="button" class="v-btn v-btn-secondary v-btn-sm v-hold-btn" id="btnInvSalvageDupes" data-hold-ms="950">
+                  <span data-i18n="action.salvageDupes">Rozłóż duplikaty</span>
+                </button>
+                <button type="button" class="v-btn v-btn-danger v-btn-sm v-hold-btn" id="btnInvSellAll" data-hold-ms="1350">
+                  <span data-i18n="action.sellAll">Sprzedaj wszystko</span>
+                </button>
+              </div>
+              <span style="font-size:0.76rem;color:var(--v-text-muted);font-variant-numeric:tabular-nums;" id="invCapacityText">0 / 4000</span>
+            </div>
+          </div>
+
+          <div class="v-inv-grid" id="invGrid"></div>
+        </div>
+
+        <!-- 5C. ALBUM KOLEKCJI -->
+        <div id="profPaneCollection" style="display:none;flex-direction:column;gap:14px;">
+          <div class="v-box">
+            <div class="v-box-head">
+              <span class="v-box-label" data-i18n="profile.statCollection">Odkryta kolekcja</span>
+              <strong style="font-size:0.9rem;font-variant-numeric:tabular-nums;" id="colProgressText">0 / 0 (0%)</strong>
+            </div>
+            <div class="v-chance-bar">
+              <div class="v-chance-fill" id="colProgressFill" style="width:0%;"></div>
+            </div>
+            <div class="v-filter-chips" id="colRarityChips"></div>
+          </div>
+
+          <div class="v-inv-grid" id="colGrid"></div>
+        </div>
+
+        <!-- 5D. CENTRUM ZAPISU (.TXT — JEDEN ZASZYFROWANY PLIK) -->
+        <div id="profPaneSave" style="display:none;flex-direction:column;gap:14px;">
+          <div class="v-box">
+            <div class="v-box-head">
+              <span class="v-box-label">
+                <span data-i18n="save.title">Kopia zapasowa i zapis (.txt)</span>
+                <button type="button" class="v-help-dot" data-help-trigger data-help-key="help.section.save" data-help-title-key="save.title" aria-label="Pomoc">?</button>
+              </span>
+              <span class="v-tag">AES-256-GCM</span>
+            </div>
+
+            <input type="password" id="savePassInput" class="v-input" autocomplete="off" data-i18n-ph="save.passPh" placeholder="Opcjonalne hasło szyfrowania" />
+
+            <div class="v-btn-row">
+              <button type="button" class="v-btn v-btn-primary" id="btnSaveExportTxt" data-i18n="save.exportBtn">Pobierz pełny zapis (.txt)</button>
+              <button type="button" class="v-btn v-btn-secondary" id="btnSaveImportTxt" data-i18n="save.importBtn">Wczytaj plik (.txt)</button>
+              <button type="button" class="v-btn v-btn-secondary" id="btnSaveCopyCode" data-i18n="save.copyBtn">Kopiuj zaszyfrowany kod</button>
+              <input type="file" id="saveFileInput" accept=".txt,text/plain" style="display:none;" />
+            </div>
+
+            <textarea id="saveCodeArea" class="v-textarea" data-i18n-ph="save.codePh" placeholder="Wklej tutaj zawartość pliku mecepy-vault-save.txt..."></textarea>
+
+            <div class="v-btn-row" style="justify-content:space-between;">
+              <button type="button" class="v-btn v-btn-accent v-hold-btn" id="btnSaveApplyCode" data-hold-ms="1100">
+                <span data-i18n="save.applyBtn">Wczytaj z pola tekstowego</span>
+              </button>
+
+              <button type="button" class="v-btn v-btn-danger v-hold-btn" id="btnResetAccount" data-hold-ms="1800">
+                <span data-i18n="save.resetBtn">Zresetuj całe konto</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. USTAWIENIA (3 TRYBY ANIMACJI, DŹWIĘKI, 3 JĘZYKI, MOTYWY) -->
+      <section id="view-settings" class="v-view">
+        <div class="v-view-head">
+          <div class="v-view-title-wrap">
+            <h1 class="v-view-title" data-i18n="settings.title">Ustawienia</h1>
+          </div>
+        </div>
+
+        <div class="v-box">
+          <div class="v-box-head">
+            <span class="v-box-label">
+              <span data-i18n="settings.animTitle">Poziom animacji</span>
+              <button type="button" class="v-help-dot" data-help-trigger data-help-key="help.setting.anim" data-help-title-key="settings.animTitle" aria-label="Pomoc">?</button>
+            </span>
+            <div class="v-seg">
+              <button type="button" class="v-seg-btn" data-anim-opt="off" data-i18n="settings.animOff">Wyłączone</button>
+              <button type="button" class="v-seg-btn" data-anim-opt="medium" data-i18n="settings.animMedium">Średnie</button>
+              <button type="button" class="v-seg-btn active" data-anim-opt="full" data-i18n="settings.animFull">Wszystkie</button>
+            </div>
+          </div>
+
+          <label class="v-toggle-row">
+            <span class="v-toggle-title" data-i18n="settings.themeSync">Integracja z motywami strony</span>
+            <span class="v-switch"><input type="checkbox" id="setThemeSync" checked /><span class="v-slider"></span></span>
+          </label>
+
+          <label class="v-toggle-row">
+            <span class="v-toggle-title" data-i18n="action.openFast">Szybkie otwarcie</span>
+            <span class="v-switch"><input type="checkbox" id="setFastOpen" /><span class="v-slider"></span></span>
+          </label>
+        </div>
+
+        <div class="v-box">
+          <div class="v-box-head">
+            <span class="v-box-label" data-i18n="settings.soundMaster">Głośność główna</span>
+            <strong style="font-size:0.84rem;font-variant-numeric:tabular-nums;" id="setSoundMasterVal">70%</strong>
+          </div>
+          <input type="range" id="setSoundMaster" class="v-range" min="0" max="100" step="1" value="70" aria-label="Głośność główna" />
+
+          <label class="v-toggle-row">
+            <span class="v-toggle-title" data-i18n="settings.soundUi">Dźwięki interfejsu</span>
+            <span class="v-switch"><input type="checkbox" id="setSoundUi" checked /><span class="v-slider"></span></span>
+          </label>
+
+          <label class="v-toggle-row">
+            <span class="v-toggle-title" data-i18n="settings.soundGames">Dźwięki gier i dropów</span>
+            <span class="v-switch"><input type="checkbox" id="setSoundGames" checked /><span class="v-slider"></span></span>
+          </label>
+        </div>
+
+        <div class="v-box">
+          <div class="v-box-head">
+            <span class="v-box-label" data-i18n="settings.language">Język</span>
+            <div class="v-seg">
+              <button type="button" class="v-seg-btn lang-btn active" data-lang="pl">Polski</button>
+              <button type="button" class="v-seg-btn lang-btn" data-lang="en">English</button>
+              <button type="button" class="v-seg-btn lang-btn" data-lang="es">Español</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- DOLNY PASEK NAWIGACJI (TELEFON) -->
+  <nav class="v-bottom-nav" aria-label="Nawigacja mobilna">
+    <button type="button" class="v-bnav-btn active" data-view="shop">
+      <svg viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+      <span data-i18n="nav.shop">Sklep</span>
+    </button>
+
+    <button type="button" class="v-bnav-btn" data-view="games">
+      <svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="3"/><path d="M6 12h4"/><path d="M8 10v4"/><circle cx="15.5" cy="11" r="1"/><circle cx="17.5" cy="13" r="1"/></svg>
+      <span data-i18n="nav.games">Gry</span>
+    </button>
+
+    <button type="button" class="v-bnav-btn" data-view="forge">
+      <svg viewBox="0 0 24 24"><path d="M12 2 4 7l8 5 8-5-8-5Z"/><path d="m4 12 8 5 8-5"/><path d="m4 17 8 5 8-5"/></svg>
+      <span data-i18n="nav.forge">Kuźnia</span>
+    </button>
+
+    <button type="button" class="v-bnav-btn" data-view="bank" id="bnavBankBtn">
+      <span class="v-bnav-dot" aria-hidden="true"></span>
+      <svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg>
+      <span data-i18n="nav.bank">Bank</span>
+    </button>
+
+    <button type="button" class="v-bnav-btn" data-view="profile">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>
+      <span data-i18n="nav.profile">Profil</span>
+    </button>
+  </nav>
+
+  <!-- MODAL 1: JEDNORAZOWY EKRAN POWITALNY / REGULAMIN EKONOMII -->
+  <div class="v-modal-backdrop" id="welcomeModal" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
+    <div class="v-modal-box">
+      <span class="v-modal-badge" data-i18n="welcome.badge">Informacja startowa</span>
+      <h2 class="v-modal-title" id="welcomeTitle" data-i18n="welcome.title">Witaj w MECEPY VAULT</h2>
+      <p class="v-modal-text" data-i18n="welcome.p1"></p>
+      <p class="v-modal-text" data-i18n="welcome.p2"></p>
+      <p class="v-modal-text" data-i18n="welcome.p3"></p>
+      <div class="v-modal-actions">
+        <a href="https://mecepy.github.io/" class="v-btn v-btn-secondary" id="btnWelcomeDecline" data-i18n="welcome.decline">Wróć na stronę główną</a>
+        <button type="button" class="v-btn v-btn-accent" id="btnWelcomeAccept" data-i18n="welcome.accept">Rozumiem — wejdź do Vault</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: BLOKADA WIELOKROTNYCH KART (OCHRONA SEJWU) -->
+  <div class="v-modal-backdrop" id="multiTabModal" role="alertdialog" aria-modal="true" aria-labelledby="multiTabTitle">
+    <div class="v-modal-box">
+      <span class="v-modal-badge is-warn">Sync</span>
+      <h2 class="v-modal-title" id="multiTabTitle" data-i18n="save.multiTabTitle">Wykryto aktywną sesję w innej karcie</h2>
+      <p class="v-modal-text" data-i18n="save.multiTabDesc"></p>
+      <div class="v-btn-row" style="justify-content:flex-end;">
+        <button type="button" class="v-btn v-btn-primary" id="btnTakeOverTab" data-i18n="save.multiTabTakeover">Przejmij sesję tutaj</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: SZCZEGÓŁY PRZEDMIOTU / PODGLĄD SZANS % -->
+  <div class="v-modal-backdrop" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
+    <div class="v-modal-box">
+      <div class="v-modal-head">
+        <h3 class="v-modal-title" id="detailModalTitle" style="font-size:1.05rem;">Szczegóły</h3>
+        <button type="button" class="v-btn v-btn-secondary v-btn-sm" id="btnCloseDetailModal" aria-label="Zamknij">✕</button>
+      </div>
+      <div id="detailModalBody" style="display:flex;flex-direction:column;gap:12px;"></div>
+    </div>
+  </div>
+
+  <footer class="v-footer">
+    <div class="v-footer-inner">
+      <span data-pl="© 2026 Mecepy • Wszelkie prawa zastrzeżone." data-en="© 2026 Mecepy • All rights reserved." data-es="© 2026 Mecepy • Todos los derechos reservados.">© 2026 Mecepy • Wszelkie prawa zastrzeżone.</span>
+    </div>
+  </footer>
+
+  <!-- ETAP 1: RDZEŃ SILNIKA (10 MODUŁÓW W ŚCISŁEJ KOLEJNOŚCI) -->
+  <script src="vault-i18n.js?v=1" defer onerror="window.__mecepyScriptErr('vault-i18n.js')"></script>
+  <script src="vault-crypto.js?v=1" defer onerror="window.__mecepyScriptErr('vault-crypto.js')"></script>
+  <script src="vault-rng.js?v=1" defer onerror="window.__mecepyScriptErr('vault-rng.js')"></script>
+  <script src="vault-catalog.js?v=1" defer onerror="window.__mecepyScriptErr('vault-catalog.js')"></script>
+  <script src="vault-state.js?v=1" defer onerror="window.__mecepyScriptErr('vault-state.js')"></script>
+  <script src="vault-economy.js?v=1" defer onerror="window.__mecepyScriptErr('vault-economy.js')"></script>
+  <script src="vault-inventory.js?v=1" defer onerror="window.__mecepyScriptErr('vault-inventory.js')"></script>
+  <script src="vault-audio.js?v=1" defer onerror="window.__mecepyScriptErr('vault-audio.js')"></script>
+  <script src="vault-fx.js?v=1" defer onerror="window.__mecepyScriptErr('vault-fx.js')"></script>
+  <script src="vault-core.js?v=1" defer onerror="window.__mecepyScriptErr('vault-core.js')"></script>
+
+  <!-- ETAP 2: WARSTWA INTERFEJSU -->
+  <script src="vault-ui.js?v=1" defer onerror="window.__mecepyScriptErr('vault-ui.js')"></script>
+
+  <!-- ETAP 3–5: MODUŁY GIER (DOPINANE W KOLEJNYCH ETAPACH) -->
+
+  <!-- SKRYPTY GLOBALNE EKOSYSTEMU MECEPY -->
+  <script src="/motywy.js" defer onerror="window.__mecepyScriptErr('motywy.js')"></script>
+  <script src="/licencja.js?v=2" defer onerror="window.__mecepyScriptErr('licencja.js')"></script>
+  <script src="/regulamin.js?v=2" defer onerror="window.__mecepyScriptErr('regulamin.js')"></script>
+
+  <!-- WARSTWA 2: Strażnik blokady skryptów i pamięci przeglądarki -->
+  <script>
+    (function () {
+      'use strict';
+
+      var TERMS_STORAGE_KEY = 'mecepy_terms_accepted_v1';
+      var DECLINE_URL = 'https://mecepy.github.io/';
+
+      function canUseLocalStorage() {
+        try {
+          var key = '__mecepy_vault_guard_test__';
+          window.localStorage.setItem(key, '1');
+          var ok = window.localStorage.getItem(key) === '1';
+          window.localStorage.removeItem(key);
+          return ok;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function getLang() {
+        var lang = (document.documentElement.lang || 'pl').toLowerCase().slice(0, 2);
+        return (lang === 'en' || lang === 'es') ? lang : 'pl';
+      }
+
+      function pushUnique(arr, item) {
+        if (arr.indexOf(item) === -1) arr.push(item);
+      }
+
+      function showGuardModal(blockedFiles, storageBlocked) {
+        try { window.localStorage.removeItem(TERMS_STORAGE_KEY); } catch (e) {}
+        if (document.getElementById('mecepyScriptGuard')) return;
+
+        var lang = getLang();
+        var copy = {
+          pl: {
+            badge: 'Wykryto blokadę skryptów',
+            title: 'Odblokuj skrypty, aby uruchomić MECEPY VAULT',
+            body: 'Wymagane skrypty w domenie <strong>mecepy.github.io</strong> zostały zablokowane. Witryna <strong>nie zawiera reklam</strong> — skrypty są niezbędne do działania silnika i zapisu.',
+            storage: '<strong>Pamięć przeglądarki (localStorage) jest zablokowana</strong>, co uniemożliwia zapisanie postępu.',
+            exit: 'Strona główna',
+            reload: 'Odśwież stronę'
+          },
+          en: {
+            badge: 'Script blocker detected',
+            title: 'Allow scripts to launch MECEPY VAULT',
+            body: 'Required scripts on <strong>mecepy.github.io</strong> were blocked. This site contains <strong>no ads</strong> — scripts are required for the game engine and local saves.',
+            storage: '<strong>Browser storage (localStorage) is blocked</strong>, preventing progress from being saved.',
+            exit: 'Home',
+            reload: 'Reload page'
+          },
+          es: {
+            badge: 'Bloqueo de scripts detectado',
+            title: 'Permite los scripts para usar MECEPY VAULT',
+            body: 'Se bloquearon scripts necesarios en <strong>mecepy.github.io</strong>. El sitio <strong>no contiene anuncios</strong> — los scripts son necesarios para el motor y el guardado local.',
+            storage: '<strong>El almacenamiento local está bloqueado</strong>, lo que impide guardar el progreso.',
+            exit: 'Inicio',
+            reload: 'Recargar'
+          }
+        }[lang];
+
+        var filesHtml = blockedFiles.length
+          ? '<div class="mecepy-guard-files">' + blockedFiles.map(function (f) {
+              return '<span class="mecepy-guard-file">' + f + '</span>';
+            }).join('') + '</div>'
+          : '';
+
+        var storageNote = storageBlocked ? '<p class="mecepy-guard-text">' + copy.storage + '</p>' : '';
+
+        var backdrop = document.createElement('div');
+        backdrop.id = 'mecepyScriptGuard';
+        backdrop.className = 'mecepy-guard-backdrop';
+        backdrop.setAttribute('role', 'alertdialog');
+        backdrop.setAttribute('aria-modal', 'true');
+        backdrop.innerHTML =
+          '<div class="mecepy-guard-box">' +
+            '<span class="mecepy-guard-badge">' + copy.badge + '</span>' +
+            '<h2 class="mecepy-guard-title">' + copy.title + '</h2>' +
+            '<p class="mecepy-guard-text">' + copy.body + '</p>' +
+            filesHtml +
+            storageNote +
+            '<div class="mecepy-guard-actions">' +
+              '<button type="button" id="btnVaultGuardExit" class="mecepy-guard-btn mecepy-guard-secondary">' + copy.exit + '</button>' +
+              '<button type="button" id="btnVaultGuardReload" class="mecepy-guard-btn mecepy-guard-primary">' + copy.reload + '</button>' +
+            '</div>' +
+          '</div>';
+
+        document.documentElement.classList.add('mecepy-guard-lock');
+        document.body.classList.add('mecepy-guard-lock');
+        document.body.appendChild(backdrop);
+
+        document.getElementById('btnVaultGuardReload').addEventListener('click', function () {
+          window.location.reload();
+        });
+        document.getElementById('btnVaultGuardExit').addEventListener('click', function () {
+          window.location.replace(DECLINE_URL);
+        });
+      }
+
+      window.addEventListener('load', function () {
+        setTimeout(function () {
+          var blocked = (window.__MECEPY_BLOCKED_SCRIPTS__ || []).slice();
+          if (typeof window.MecepyVault === 'undefined') pushUnique(blocked, 'vault-core.js');
+          if (typeof window.MecepyLicense === 'undefined') pushUnique(blocked, 'licencja.js');
+          if (typeof window.MecepyTerms === 'undefined') pushUnique(blocked, 'regulamin.js');
+          var storageBlocked = !canUseLocalStorage();
+          if (blocked.length > 0 || storageBlocked) {
+            showGuardModal(blocked, storageBlocked);
+          }
+        }, 1400);
+      });
+    })();
+  </script>
+</body>
+</html>
