@@ -1,74 +1,74 @@
 /* ==========================================================================
-   MECEPY VAULT — Etap 3 (1/3): Moduł Skrzynek (CS-Style Case Opener)
+   MECEPY VAULT v2 — Moduł Skrzynek z Rudami i Surowcami (SVG + Ruletka 1–5×)
    Rejestracja: window.MecepyVault.registerGame({ id: 'cases', category: 'shop' })
-   Zależności: window.MecepyVault (Etap 1 + Etap 2)
+   Zależności: window.MecepyVault (v2)
    ========================================================================== */
 (function () {
   'use strict';
 
   const CASES_DICT = {
     pl: {
-      'cases.choose': 'Wybierz skrzynkę',
-      'cases.count': 'Ilość',
-      'cases.openBtn': 'Otwórz za {price}',
-      'cases.openAgain': 'Otwórz ponownie ({price})',
-      'cases.skip': 'Pomiń animację',
-      'cases.rolling': 'Losowanie...',
-      'cases.contents': 'Zawartość skrzynki',
-      'cases.resultTitle': 'Wylosowane przedmioty',
-      'cases.totalVal': 'Łączna wartość',
-      'cases.newTag': 'NOWE',
-      'cases.soldTag': 'Sprzedano',
-      'cases.salvagedTag': 'Rozłożono',
-      'cases.sellDropAll': 'Sprzedaj drop ({val})',
-      'cases.salvageDropAll': 'Rozłóż drop (+{sh} SH)',
-      'cases.keepInInv': 'Zachowane w ekwipunku',
-      'cases.lockedLevel': 'Wymagany poz. {lvl}',
-      'cases.seasonalTag': 'Sezonowa',
-      'cases.overflowNotice': 'Ekwipunek pełny — nadwyżka została automatycznie sprzedana: {val}.',
-      'cases.spaceHint': 'Spacja: otwórz / pomiń'
+      'cs.filterAll': 'Wszystkie',
+      'cs.seasonal': 'Sezon',
+      'cs.lvlReq': 'Poz. {lvl}',
+      'cs.qtyLabel': 'Liczba skrzynek',
+      'cs.fastLabel': 'Szybkie otwarcie',
+      'cs.btnOpen': 'Otwórz ({price})',
+      'cs.btnOpenHold': 'Przytrzymaj, aby otworzyć ({price})',
+      'cs.rolling': 'Losowanie rud...',
+      'cs.resultTitle': 'Wynik otwarcia ({n}×)',
+      'cs.totalVal': 'Łączna wartość: {val}',
+      'cs.overflowMsg': 'Plecak pełny — nadmiar sprzedano za {val}.',
+      'cs.contentsTitle': 'Zawartość tej skrzynki',
+      'cs.sellAllDrops': 'Sprzedaj drop',
+      'cs.salvageAllDrops': 'Rozłóż drop',
+      'cs.newTag': 'NOWE',
+      'cs.soldTag': 'Sprzedano',
+      'cs.salvagedTag': 'Rozłożono',
+      'cs.emptyFilter': 'Brak skrzynek dla wybranej waluty.',
+      'cs.itemsCount': '{n} pozycji'
     },
     en: {
-      'cases.choose': 'Select a case',
-      'cases.count': 'Count',
-      'cases.openBtn': 'Open for {price}',
-      'cases.openAgain': 'Open again ({price})',
-      'cases.skip': 'Skip animation',
-      'cases.rolling': 'Rolling...',
-      'cases.contents': 'Case contents',
-      'cases.resultTitle': 'Dropped items',
-      'cases.totalVal': 'Total value',
-      'cases.newTag': 'NEW',
-      'cases.soldTag': 'Sold',
-      'cases.salvagedTag': 'Salvaged',
-      'cases.sellDropAll': 'Sell drop ({val})',
-      'cases.salvageDropAll': 'Salvage drop (+{sh} SH)',
-      'cases.keepInInv': 'Saved in inventory',
-      'cases.lockedLevel': 'Lvl {lvl} required',
-      'cases.seasonalTag': 'Seasonal',
-      'cases.overflowNotice': 'Inventory full — overflow auto-sold for: {val}.',
-      'cases.spaceHint': 'Space: open / skip'
+      'cs.filterAll': 'All',
+      'cs.seasonal': 'Season',
+      'cs.lvlReq': 'Lvl {lvl}',
+      'cs.qtyLabel': 'Quantity',
+      'cs.fastLabel': 'Fast open',
+      'cs.btnOpen': 'Open ({price})',
+      'cs.btnOpenHold': 'Hold to open ({price})',
+      'cs.rolling': 'Rolling ores...',
+      'cs.resultTitle': 'Opening results ({n}×)',
+      'cs.totalVal': 'Total value: {val}',
+      'cs.overflowMsg': 'Backpack full — excess sold for {val}.',
+      'cs.contentsTitle': 'Possible drops',
+      'cs.sellAllDrops': 'Sell drops',
+      'cs.salvageAllDrops': 'Salvage drops',
+      'cs.newTag': 'NEW',
+      'cs.soldTag': 'Sold',
+      'cs.salvagedTag': 'Salvaged',
+      'cs.emptyFilter': 'No cases for the selected currency.',
+      'cs.itemsCount': '{n} items'
     },
     es: {
-      'cases.choose': 'Elige una caja',
-      'cases.count': 'Cantidad',
-      'cases.openBtn': 'Abrir por {price}',
-      'cases.openAgain': 'Abrir de nuevo ({price})',
-      'cases.skip': 'Saltar animación',
-      'cases.rolling': 'Girando...',
-      'cases.contents': 'Contenido de la caja',
-      'cases.resultTitle': 'Objetos obtenidos',
-      'cases.totalVal': 'Valor total',
-      'cases.newTag': 'NUEVO',
-      'cases.soldTag': 'Vendido',
-      'cases.salvagedTag': 'Desmontado',
-      'cases.sellDropAll': 'Vender premio ({val})',
-      'cases.salvageDropAll': 'Desmontar (+{sh} SH)',
-      'cases.keepInInv': 'Guardado en inventario',
-      'cases.lockedLevel': 'Requiere niv. {lvl}',
-      'cases.seasonalTag': 'Temporada',
-      'cases.overflowNotice': 'Inventario lleno — excedente vendido automáticamente: {val}.',
-      'cases.spaceHint': 'Espacio: abrir / saltar'
+      'cs.filterAll': 'Todas',
+      'cs.seasonal': 'Temp.',
+      'cs.lvlReq': 'Niv. {lvl}',
+      'cs.qtyLabel': 'Cantidad',
+      'cs.fastLabel': 'Apertura rápida',
+      'cs.btnOpen': 'Abrir ({price})',
+      'cs.btnOpenHold': 'Mantén para abrir ({price})',
+      'cs.rolling': 'Girando minerales...',
+      'cs.resultTitle': 'Resultados ({n}×)',
+      'cs.totalVal': 'Valor total: {val}',
+      'cs.overflowMsg': 'Mochila llena — exceso vendido por {val}.',
+      'cs.contentsTitle': 'Contenido posible',
+      'cs.sellAllDrops': 'Vender botín',
+      'cs.salvageAllDrops': 'Desmontar botín',
+      'cs.newTag': 'NUEVO',
+      'cs.soldTag': 'Vendido',
+      'cs.salvagedTag': 'Desmontado',
+      'cs.emptyFilter': 'No hay cajas para esta moneda.',
+      'cs.itemsCount': '{n} objetos'
     }
   };
 
@@ -77,336 +77,220 @@
     const style = document.createElement('style');
     style.id = 'vaultModCasesStyles';
     style.textContent = `
-      .vc-selector-grid {
+      .vcs-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
         gap: 10px;
       }
-      .vc-case-tile {
-        --case-acc: var(--v-accent);
-        position: relative;
+      .vcs-tile {
+        --c-acc: var(--v-accent);
         display: flex;
         flex-direction: column;
         gap: 8px;
-        padding: 13px;
+        padding: 11px;
         border-radius: var(--v-radius-md);
-        background: linear-gradient(165deg, rgba(255,255,255,0.04), rgba(8,10,16,0.92));
-        border: 1px solid var(--v-border);
-        border-top: 2px solid var(--case-acc);
+        background: linear-gradient(165deg, rgba(24, 30, 46, 0.94), rgba(10, 14, 22, 0.97));
+        border: 1.5px solid var(--v-border);
+        border-top: 2.5px solid var(--c-acc);
         color: var(--v-text);
         font-family: inherit;
         text-align: left;
         cursor: pointer;
-        transition: transform 0.16s var(--v-ease), border-color 0.2s ease, box-shadow 0.2s ease;
+        transition: transform 0.15s var(--v-ease), border-color 0.18s ease, box-shadow 0.18s ease;
       }
-      .vc-case-tile:hover {
+      .vcs-tile:hover {
         transform: translateY(-2px);
-        border-color: var(--case-acc);
+        border-color: var(--c-acc);
       }
-      .vc-case-tile.active {
-        border-color: var(--case-acc);
-        box-shadow: 0 0 0 1px var(--case-acc), 0 12px 28px -16px var(--case-acc);
-        background: linear-gradient(165deg, rgba(255,255,255,0.08), rgba(10,13,20,0.95));
+      .vcs-tile.active {
+        border-color: var(--c-acc);
+        box-shadow: 0 0 0 1px var(--c-acc), 0 14px 28px -18px var(--c-acc);
       }
-      .vc-case-tile.is-locked {
-        opacity: 0.56;
+      .vcs-tile.is-locked { opacity: 0.56; }
+      .vcs-tile-art {
+        width: 100%;
+        aspect-ratio: 120 / 96;
+        border-radius: 9px;
+        overflow: hidden;
+        background: #070a12;
       }
-      .vc-case-head {
+      .vcs-tile-name {
+        font-size: 0.85rem;
+        font-weight: 800;
+        line-height: 1.22;
+      }
+      .vcs-tile-foot {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 8px;
-      }
-      .vc-case-icon {
-        width: 36px;
-        height: 36px;
-        border-radius: 9px;
-        background: rgba(255,255,255,0.05);
-        border: 1px solid var(--v-border);
-        display: grid;
-        place-items: center;
-        font-size: 1.25rem;
-        color: var(--case-acc);
-        text-shadow: 0 0 14px var(--case-acc);
-      }
-      .vc-case-name {
-        font-size: 0.88rem;
-        font-weight: 700;
-        line-height: 1.25;
-      }
-      .vc-case-price {
-        font-size: 0.84rem;
-        font-weight: 700;
+        gap: 6px;
         margin-top: auto;
+        font-size: 0.8rem;
+        font-weight: 800;
       }
 
-      /* Scena bębnów CS */
-      .vc-reels-wrap {
+      /* Panel aktywnej skrzynki */
+      .vcs-active-head {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 126px minmax(0, 1fr);
+        gap: 16px;
+        align-items: center;
+      }
+      .vcs-hero-art {
+        width: 126px;
+        aspect-ratio: 120 / 96;
+        border-radius: 12px;
+        overflow: hidden;
+        background: #070a12;
+        box-shadow: 0 12px 26px -14px rgba(0,0,0,0.95);
+      }
+
+      /* Ruletka pozioma */
+      .vcs-reels {
         width: 100%;
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 9px;
       }
-      .vc-reel {
+      .vcs-reel-wrap {
         position: relative;
         width: 100%;
-        height: 152px;
+        height: 126px;
         overflow: hidden;
-        contain: layout paint;
-        border-radius: var(--v-radius-md);
-        background: rgba(6, 8, 13, 0.96);
-        border: 1px solid var(--v-border-strong);
-        box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.86);
+        border-radius: 13px;
+        background: #070a12;
+        border: 1.5px solid var(--v-border-strong);
+        box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.9);
       }
-      .vc-reel::before,
-      .vc-reel::after {
+      .vcs-reel-wrap::before,
+      .vcs-reel-wrap::after {
         content: '';
         position: absolute;
         top: 0;
         bottom: 0;
-        width: 72px;
+        width: 56px;
         z-index: 4;
         pointer-events: none;
       }
-      .vc-reel::before {
-        left: 0;
-        background: linear-gradient(90deg, rgba(6, 8, 13, 0.96), transparent);
-      }
-      .vc-reel::after {
-        right: 0;
-        background: linear-gradient(270deg, rgba(6, 8, 13, 0.96), transparent);
-      }
-      .vc-reel-pointer {
+      .vcs-reel-wrap::before { left: 0; background: linear-gradient(90deg, #070a12, transparent); }
+      .vcs-reel-wrap::after  { right: 0; background: linear-gradient(270deg, #070a12, transparent); }
+      .vcs-needle {
         position: absolute;
         top: 0;
         bottom: 0;
         left: 50%;
-        width: 2px;
+        width: 2.5px;
         transform: translateX(-50%);
-        background: var(--v-accent);
-        box-shadow: 0 0 14px var(--v-accent);
-        z-index: 6;
+        background: #fde047;
+        box-shadow: 0 0 12px rgba(253, 224, 71, 0.9);
+        z-index: 5;
         pointer-events: none;
-        transition: transform 0.08s ease;
       }
-      .vc-reel-pointer::before,
-      .vc-reel-pointer::after {
-        content: '';
-        position: absolute;
-        left: 50%;
-        transform: translateX(-50%);
-        width: 0;
-        height: 0;
-        border-left: 7px solid transparent;
-        border-right: 7px solid transparent;
-      }
-      .vc-reel-pointer::before {
-        top: 0;
-        border-top: 9px solid var(--v-accent);
-      }
-      .vc-reel-pointer::after {
-        bottom: 0;
-        border-bottom: 9px solid var(--v-accent);
-      }
-      .vc-reel-pointer.tick {
-        transform: translateX(-50%) scaleY(1.03);
-        filter: brightness(1.35);
-      }
-      .vc-reel-track {
-        position: absolute;
-        top: 0;
-        left: 0;
-        bottom: 0;
+      .vcs-reel-strip {
         display: flex;
-        flex-wrap: nowrap;
         align-items: center;
+        height: 100%;
         gap: 8px;
-        padding: 12px 0;
+        padding: 0 8px;
         will-change: transform;
       }
-      .vc-tile {
-        --r-col: var(--r-common);
-        position: relative;
-        width: 124px;
-        height: 124px;
-        flex: 0 0 124px;
+      .vcs-reel-slot {
+        --r-col: #94a3b8;
+        flex: 0 0 112px;
+        height: 108px;
+        padding: 6px;
         border-radius: 10px;
-        background: linear-gradient(175deg, rgba(255,255,255,0.055), rgba(10,12,18,0.96));
-        border: 1px solid rgba(255,255,255,0.08);
+        background: linear-gradient(170deg, #1b2234, #0d121d);
+        border: 1px solid rgba(255, 255, 255, 0.1);
         border-bottom: 3px solid var(--r-col);
-        padding: 8px;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: space-between;
-        text-align: center;
-        overflow: hidden;
-        user-select: none;
-      }
-      .vc-tile.is-winner {
-        border-color: var(--r-col);
-        box-shadow: 0 0 24px -6px var(--r-col), inset 0 0 18px rgba(255,255,255,0.08);
-      }
-      .vc-tile-finish {
-        position: absolute;
-        top: 5px;
-        right: 5px;
-        font-size: 0.58rem;
-        font-weight: 800;
-        text-transform: uppercase;
-        padding: 1px 5px;
-        border-radius: 999px;
-        background: rgba(0,0,0,0.55);
-        border: 1px solid currentColor;
-      }
-      .vc-tile-icon {
-        font-size: 2.05rem;
-        line-height: 1;
-        margin-top: 10px;
-        color: var(--r-col);
-        text-shadow: 0 0 16px var(--r-col);
-      }
-      .vc-tile-name {
-        font-size: 0.72rem;
-        font-weight: 600;
-        color: var(--v-text);
-        line-height: 1.2;
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-      }
-
-      /* Panel sterowania otwieraniem */
-      .vc-controls {
-        width: 100%;
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-      }
-      .vc-open-btn {
-        min-width: 210px;
-        padding: 11px 22px;
-        font-size: 0.92rem;
-      }
-
-      /* Panel wyników */
-      .vc-result-box {
-        width: 100%;
-        display: flex;
-        flex-direction: column;
-        gap: 14px;
-        padding: 16px;
-        border-radius: var(--v-radius-md);
-        background: rgba(12, 15, 22, 0.9);
-        border: 1px solid var(--v-border-strong);
-        animation: vFadeUp 0.28s var(--v-ease) both;
-      }
-      .vc-result-cards {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(175px, 230px));
-        justify-content: center;
-        gap: 12px;
-      }
-      .vc-drop-wrap {
-        position: relative;
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-      }
-      .vc-new-badge {
-        position: absolute;
-        top: -8px;
-        left: 10px;
-        z-index: 6;
-        padding: 2px 8px;
-        border-radius: 999px;
-        background: #fbbf24;
-        color: #07090e;
-        font-size: 0.64rem;
-        font-weight: 800;
-        letter-spacing: 0.06em;
-        box-shadow: 0 4px 12px rgba(251, 191, 36, 0.5);
-      }
-      .vc-drop-status {
-        position: absolute;
-        inset: 0;
-        z-index: 7;
-        border-radius: var(--v-radius-md);
-        background: rgba(7, 9, 14, 0.78);
-        backdrop-filter: blur(3px);
-        display: grid;
-        place-items: center;
-        font-size: 0.84rem;
-        font-weight: 700;
-        color: var(--v-ok);
-        pointer-events: none;
-      }
-
-      /* Podgląd zawartości skrzynki */
-      .vc-pool-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
-        gap: 8px;
-      }
-      .vc-pool-item {
-        --r-col: var(--r-common);
-        padding: 10px;
-        border-radius: var(--v-radius-sm);
-        background: rgba(255,255,255,0.025);
-        border: 1px solid var(--v-border);
-        border-left: 3px solid var(--r-col);
         display: flex;
         flex-direction: column;
         gap: 4px;
       }
-      .vc-pool-top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 6px;
-        font-size: 0.72rem;
-        color: var(--r-col);
-        font-weight: 700;
+      .vcs-reel-slot-art {
+        width: 100%;
+        height: 68px;
+        border-radius: 6px;
+        overflow: hidden;
       }
-      .vc-pool-name {
-        font-size: 0.8rem;
-        font-weight: 600;
+      .vcs-reel-slot-name {
+        font-size: 0.65rem;
+        font-weight: 700;
+        line-height: 1.12;
         color: var(--v-text);
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-      }
-      .vc-pool-val {
-        font-size: 0.72rem;
-        color: var(--v-text-muted);
+        text-align: center;
       }
 
-      @media (max-width: 600px) {
-        .vc-selector-grid {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-        .vc-reel {
-          height: 132px;
-        }
-        .vc-tile {
-          width: 104px;
-          height: 104px;
-          flex: 0 0 104px;
-        }
-        .vc-tile-icon {
-          font-size: 1.7rem;
-          margin-top: 6px;
-        }
-        .vc-open-btn {
-          width: 100%;
-          min-width: 0;
-        }
-        .vc-result-cards {
-          grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
-        }
+      /* Wyniki i podgląd zawartości */
+      .vcs-drops-grid {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+        gap: 10px;
+      }
+      .vcs-drop-wrap {
+        position: relative;
+      }
+      .vcs-new-badge {
+        position: absolute;
+        top: -7px;
+        left: 10px;
+        z-index: 8;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: #fde047;
+        color: #07090e;
+        font-size: 0.63rem;
+        font-weight: 800;
+      }
+      .vcs-sold-overlay {
+        position: absolute;
+        inset: 0;
+        z-index: 9;
+        border-radius: 14px;
+        background: rgba(7, 9, 14, 0.78);
+        backdrop-filter: blur(2px);
+        display: grid;
+        place-items: center;
+        font-size: 0.85rem;
+        font-weight: 800;
+        color: var(--v-ok);
+        pointer-events: none;
+      }
+
+      .vcs-preview-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+        gap: 8px;
+      }
+      .vcs-preview-tile {
+        --r-col: #94a3b8;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        padding: 7px;
+        border-radius: 10px;
+        background: rgba(8, 11, 18, 0.85);
+        border: 1px solid var(--v-border);
+        border-top: 2px solid var(--r-col);
+      }
+      .vcs-preview-art {
+        width: 100%;
+        aspect-ratio: 120 / 96;
+        border-radius: 7px;
+        overflow: hidden;
+      }
+
+      @media (max-width: 680px) {
+        .vcs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+        .vcs-active-head { grid-template-columns: 88px minmax(0, 1fr); gap: 11px; }
+        .vcs-hero-art { width: 88px; }
+        .vcs-drops-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+        .vcs-preview-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
       }
     `;
     document.head.appendChild(style);
@@ -416,818 +300,569 @@
     let V = null;
     let rootEl = null;
 
-    // Stan widoku
+    const CURRENCY_FILTERS = ['all', 'MC', 'CR', 'NV', 'SH', 'ST'];
+    const SLOT_STEP = 120; // 112px slot + 8px gap
+    const WIN_INDEX = 32;
+    const STRIP_LEN = 42;
+
+    let currencyFilter = 'all';
     let selectedCaseId = null;
-    let openCount = 1;
+    let openQty = 1;
     let isRolling = false;
-    let rafIds = [];
-    let finishTimers = [];
-    let unsubs = [];
-    let keydownHandler = null;
+    let rollTimer = null;
 
-    // Aktualne aktywne rolki (do Skip)
-    let activeRollCtx = null;
-
-    // Ostatni wynik otwarcia
     let lastResult = null;
-    const processedDrops = new Map(); // uid -> 'sold' | 'salvaged'
+    let actionMap = new Map(); // uid -> 'sold' | 'salvaged'
+    let unsubs = [];
 
-    const TOTAL_TILES = 52;
-    const WIN_INDEX = 41;
+    function clearRollTimer() {
+      if (rollTimer !== null) {
+        clearTimeout(rollTimer);
+        rollTimer = null;
+      }
+    }
+
+    function getFilteredCases() {
+      return V.Catalog.CASES.filter((c) => currencyFilter === 'all' || c.currency === currencyFilter);
+    }
 
     function getSelectedCase() {
-      const cases = V.Catalog.CASES || [];
-      if (!cases.length) return null;
-      return V.Catalog.getCase(selectedCaseId) || cases[0];
+      const c = selectedCaseId ? V.Catalog.getCase(selectedCaseId) : null;
+      if (c) return c;
+      const list = getFilteredCases();
+      return list[0] || V.Catalog.CASES[0] || null;
     }
 
-    function getTileMetrics() {
-      const mobile = window.innerWidth <= 600;
-      return {
-        tileW: mobile ? 104 : 124,
-        gap: 8,
-        step: (mobile ? 104 : 124) + 8
-      };
+    function shouldRequireHold(caseDef, qty) {
+      if (!caseDef) return false;
+      const total = caseDef.price * qty;
+      const mcVal = V.Economy.toMcValue(caseDef.currency, total);
+      const bal = V.Economy.getBalance(caseDef.currency);
+      return mcVal >= 1200 || (bal > 0 && total >= bal * 0.45);
     }
 
-    function clearAnimations() {
-      rafIds.forEach((id) => cancelAnimationFrame(id));
-      rafIds = [];
-      finishTimers.forEach((id) => clearTimeout(id));
-      finishTimers = [];
-    }
-
-    function buildReelTileHtml(item, rarityColor, finish, isWinner) {
-      const fin = finish && finish !== 'standard' ? finish : '';
-      const finColor = fin === 'gold' ? '#fbbf24' : (fin === 'holo' ? '#e879f9' : '#38bdf8');
-      const finBadge = fin
-        ? `<span class="vc-tile-finish" style="color:${finColor};">${V.escapeHtml(V.t(`finish.${fin}`))}</span>`
-        : '';
-
-      return `
-        <div class="vc-tile ${isWinner ? 'vc-win-slot' : ''}" style="--r-col:${rarityColor};">
-          ${finBadge}
-          <div class="vc-tile-icon" aria-hidden="true">${V.escapeHtml(item.icon || '◈')}</div>
-          <div class="vc-tile-name">${V.escapeHtml(V.pick(item.name))}</div>
-        </div>
-      `;
-    }
-
-    function generateStripItems(caseDef, winnerDrop, animLevel) {
-      const resolved = V.Catalog.resolvePoolWithItems(caseDef.pool);
-      const highTierPool = resolved.filter((p) => {
-        const r = p.item && p.item.rarity;
-        return r === 'epic' || r === 'legendary' || r === 'mythic';
-      });
-
-      const tiles = [];
-      for (let i = 0; i < TOTAL_TILES; i++) {
-        if (i === WIN_INDEX) {
-          tiles.push({
-            item: winnerDrop.def || { icon: winnerDrop.icon, name: { pl: winnerDrop.name, en: winnerDrop.name, es: winnerDrop.name }, rarity: winnerDrop.rarity },
-            rarity: winnerDrop.rarity,
-            finish: winnerDrop.finish,
-            isWinner: true
-          });
-          continue;
-        }
-
-        // Subtelny wizualny near-miss obok wygranego w trybie Full (nie zmienia wyniku z silnika)
-        let pickedItem = null;
-        if (animLevel === 'full' && (i === WIN_INDEX - 1 || i === WIN_INDEX + 1) && highTierPool.length && V.Rng.rollChance(0.28)) {
-          pickedItem = V.Rng.pickOne(highTierPool).item;
-        } else {
-          const picked = V.Rng.pickWeighted(resolved, (p) => p.weight);
-          pickedItem = picked && picked.entry ? picked.entry.item : resolved[0].item;
-        }
-
-        // Dekoracyjny wariant wykończenia dla kafelków przelatujących
-        const fakeFinish = V.Rng.rollChance(0.12) ? V.Rng.pickOne(['foil', 'holo', 'gold']) : 'standard';
-        tiles.push({
-          item: pickedItem,
-          rarity: pickedItem.rarity,
-          finish: fakeFinish,
-          isWinner: false
-        });
-      }
-      return tiles;
-    }
-
-    // --- RENDEROWANIE CAŁEGO WIDOKU MODUŁU ---
-    function renderLayout() {
-      if (!rootEl) return;
-      const caseDef = getSelectedCase();
-      if (!caseDef) return;
-      selectedCaseId = caseDef.id;
-
-      const s = V.State.getState();
-      const fastOpen = Boolean(s && s.settings && s.settings.fastOpen);
-
-      rootEl.innerHTML = `
-        <div class="v-box">
-          <div class="v-box-head">
-            <span class="v-box-label">${V.escapeHtml(V.t('cases.choose'))}</span>
-            <span style="font-size:0.74rem;color:var(--v-text-muted);">${V.escapeHtml(V.t('cases.spaceHint'))}</span>
-          </div>
-          <div class="vc-selector-grid" id="vcSelectorGrid"></div>
-        </div>
-
-        <div class="v-stage" id="vcStage">
-          <div class="vc-reels-wrap" id="vcReelsWrap"></div>
-
-          <div class="vc-controls">
-            <div class="v-btn-row">
-              <div class="v-seg" role="group" aria-label="${V.escapeHtml(V.t('cases.count'))}">
-                <button type="button" class="v-seg-btn ${openCount === 1 ? 'active' : ''}" data-vc-count="1">1×</button>
-                <button type="button" class="v-seg-btn ${openCount === 2 ? 'active' : ''}" data-vc-count="2">2×</button>
-                <button type="button" class="v-seg-btn ${openCount === 3 ? 'active' : ''}" data-vc-count="3">3×</button>
-              </div>
-
-              <label class="v-toggle-row" style="padding:6px 10px;gap:8px;">
-                <span style="font-size:0.77rem;font-weight:600;color:var(--v-text-secondary);">${V.escapeHtml(V.t('action.openFast'))}</span>
-                <span class="v-switch">
-                  <input type="checkbox" id="vcFastOpenChk" ${fastOpen ? 'checked' : ''} />
-                  <span class="v-slider"></span>
-                </span>
-              </label>
-            </div>
-
-            <div class="v-btn-row">
-              <button type="button" class="v-btn v-btn-secondary v-btn-sm" id="vcOddsBtn">${V.escapeHtml(V.t('action.odds'))} %</button>
-              <button type="button" class="v-btn v-btn-secondary" id="vcSkipBtn" style="display:none;">${V.escapeHtml(V.t('cases.skip'))}</button>
-              <button type="button" class="v-btn v-btn-accent vc-open-btn" id="vcOpenBtn"></button>
-            </div>
-          </div>
-
-          <div id="vcResultArea" style="width:100%;"></div>
-        </div>
-
-        <div class="v-box">
-          <div class="v-box-head">
-            <span class="v-box-label">${V.escapeHtml(V.t('cases.contents'))}</span>
-            <strong style="font-size:0.82rem;color:var(--v-text-secondary);" id="vcContentsTitle"></strong>
-          </div>
-          <div class="vc-pool-grid" id="vcPoolGrid"></div>
-        </div>
-      `;
-
-      renderCaseSelector();
-      renderIdleReels();
-      updateOpenButton();
-      renderCaseContents();
-      if (lastResult) renderResultBox();
-      bindEvents();
-    }
-
-    function renderCaseSelector() {
-      const grid = rootEl && rootEl.querySelector('#vcSelectorGrid');
+    function renderGrid() {
+      const grid = rootEl && rootEl.querySelector('#vcsGrid');
       if (!grid) return;
+
+      const list = getFilteredCases();
+      if (!list.length) {
+        grid.innerHTML = `<div class="v-empty" style="grid-column:1/-1;">${V.escapeHtml(V.t('cs.emptyFilter'))}</div>`;
+        return;
+      }
 
       const s = V.State.getState();
       const lvl = s ? (s.level || 1) : 1;
-      const seasonalOn = V.Economy.isSeasonalEventActive();
+      const sel = getSelectedCase();
 
-      grid.innerHTML = V.Catalog.CASES.map((c) => {
-        const isActive = c.id === selectedCaseId;
-        const levelLocked = lvl < (c.minLevel || 1);
-        const seasonLocked = Boolean(c.seasonal && !seasonalOn && V.Economy.getBalance(c.currency) < c.price);
-        const isLocked = levelLocked || seasonLocked;
-
-        let badge = '';
-        if (levelLocked) {
-          badge = `<span class="v-tag" style="color:var(--v-danger);border-color:rgba(248,113,113,0.4);">${V.escapeHtml(V.t('cases.lockedLevel', { lvl: c.minLevel }))}</span>`;
-        } else if (c.seasonal) {
-          badge = `<span class="v-tag" style="color:var(--c-st);border-color:rgba(52,211,153,0.45);background:rgba(52,211,153,0.12);">${V.escapeHtml(V.t('cases.seasonalTag'))}</span>`;
-        }
-
+      grid.innerHTML = list.map((c) => {
+        const active = sel && sel.id === c.id;
+        const locked = lvl < (c.minLevel || 1);
+        const svg = V.Art ? V.Art.renderContainerArt('case', c) : '';
         return `
-          <button type="button" class="vc-case-tile ${isActive ? 'active' : ''} ${isLocked ? 'is-locked' : ''}"
-            data-vc-select="${V.escapeHtml(c.id)}"
-            style="--case-acc:${V.escapeHtml(c.accent || '#38bdf8')};">
-            <div class="vc-case-head">
-              <span class="vc-case-icon" aria-hidden="true">${V.escapeHtml(c.icon || '▣')}</span>
-              ${badge}
+          <button type="button" class="vcs-tile ${active ? 'active' : ''} ${locked ? 'is-locked' : ''}"
+            data-vcs-case="${V.escapeHtml(c.id)}" style="--c-acc:${V.escapeHtml(c.accent || '#38bdf8')};">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+              <span class="v-tag" style="font-size:0.62rem;">${V.escapeHtml(V.t('cs.itemsCount', { n: c.pool.length }))}</span>
+              ${c.seasonal
+                ? `<span class="v-tag" style="color:var(--v-ok);border-color:rgba(52,211,153,0.45);font-size:0.62rem;">${V.escapeHtml(V.t('cs.seasonal'))}</span>`
+                : (locked ? `<span class="v-tag" style="color:var(--v-danger);font-size:0.62rem;">${V.escapeHtml(V.t('cs.lvlReq', { lvl: c.minLevel }))}</span>` : '')
+              }
             </div>
-            <div class="vc-case-name">${V.escapeHtml(V.pick(c.name))}</div>
-            <div class="vc-case-price">${V.UI.formatCurrencyInline(c.currency, c.price)}</div>
+            <div class="vcs-tile-art">${svg}</div>
+            <div class="vcs-tile-name">${V.escapeHtml(V.pick(c.name))}</div>
+            <div class="vcs-tile-foot">
+              <span>${V.UI.formatCurrencyInline(c.currency, c.price)}</span>
+            </div>
           </button>
         `;
       }).join('');
     }
 
-    function renderIdleReels() {
-      const wrap = rootEl && rootEl.querySelector('#vcReelsWrap');
-      const caseDef = getSelectedCase();
-      if (!wrap || !caseDef) return;
-
-      const resolved = V.Catalog.resolvePoolWithItems(caseDef.pool);
-      if (!resolved.length) return;
-
-      const reelsHtml = [];
-      for (let r = 0; r < openCount; r++) {
-        const previewTiles = [];
-        for (let i = 0; i < 16; i++) {
-          const entry = resolved[(i + r * 3) % resolved.length];
-          const rCol = (V.Catalog.RARITIES[entry.item.rarity] || V.Catalog.RARITIES.common).color;
-          previewTiles.push(buildReelTileHtml(entry.item, rCol, 'standard', false));
-        }
-        reelsHtml.push(`
-          <div class="vc-reel" data-reel-idx="${r}">
-            <div class="vc-reel-pointer"></div>
-            <div class="vc-reel-track" style="transform:translate3d(-24px, 0, 0);">
-              ${previewTiles.join('')}
-            </div>
-          </div>
-        `);
-      }
-      wrap.innerHTML = reelsHtml.join('');
-    }
-
-    function updateOpenButton() {
-      const btn = rootEl && rootEl.querySelector('#vcOpenBtn');
-      const skipBtn = rootEl && rootEl.querySelector('#vcSkipBtn');
-      const caseDef = getSelectedCase();
-      if (!btn || !caseDef) return;
-
-      if (skipBtn) {
-        skipBtn.style.display = isRolling ? 'inline-flex' : 'none';
-      }
-
-      if (isRolling) {
-        btn.disabled = true;
-        btn.textContent = V.t('cases.rolling');
-        return;
-      }
+    function renderStageHeader() {
+      const box = rootEl && rootEl.querySelector('#vcsStageHead');
+      if (!box) return;
+      const c = getSelectedCase();
+      if (!c) return;
 
       const s = V.State.getState();
       const lvl = s ? (s.level || 1) : 1;
-      const totalCost = caseDef.price * openCount;
-      const priceStr = `${V.formatNumber(totalCost)} ${V.t(`currency.${caseDef.currency}.short`)}`;
-      const levelLocked = lvl < (caseDef.minLevel || 1);
-      const seasonalLocked = Boolean(caseDef.seasonal && !V.Economy.isSeasonalEventActive() && V.Economy.getBalance(caseDef.currency) < totalCost);
-      const affordable = V.Economy.canAfford(caseDef.currency, totalCost);
+      const fastOpen = Boolean(s && s.settings && s.settings.fastOpen);
+      const total = c.price * openQty;
+      const locked = lvl < (c.minLevel || 1);
+      const canOpen = !isRolling && !locked && V.Economy.canAfford(c.currency, total) && !V.State.isTabLocked();
+      const reqHold = canOpen && shouldRequireHold(c, openQty);
+      const priceStr = `${V.formatNumber(total)} ${V.t(`currency.${c.currency}.short`)}`;
+      const svg = V.Art ? V.Art.renderContainerArt('case', c) : '';
 
-      btn.disabled = levelLocked || seasonalLocked || !affordable || V.State.isTabLocked();
-      btn.textContent = levelLocked
-        ? V.t('cases.lockedLevel', { lvl: caseDef.minLevel })
-        : V.t('cases.openBtn', { price: priceStr });
-    }
+      const qtyBtns = [1, 2, 3, 4, 5].map((q) => (
+        `<button type="button" class="v-seg-btn ${openQty === q ? 'active' : ''}" data-vcs-qty="${q}" ${isRolling ? 'disabled' : ''}>${q}×</button>`
+      )).join('');
 
-    function renderCaseContents() {
-      const grid = rootEl && rootEl.querySelector('#vcPoolGrid');
-      const titleEl = rootEl && rootEl.querySelector('#vcContentsTitle');
-      const caseDef = getSelectedCase();
-      if (!grid || !caseDef) return;
-
-      if (titleEl) titleEl.textContent = V.pick(caseDef.name);
-      const odds = V.getContainerOdds('case', caseDef.id);
-
-      grid.innerHTML = odds.map((o) => {
-        const col = o.rarityDef ? o.rarityDef.color : '#94a3b8';
-        return `
-          <div class="vc-pool-item" style="--r-col:${col};">
-            <div class="vc-pool-top">
-              <span>${V.escapeHtml(o.icon)} ${V.escapeHtml(V.t(`rarity.${o.rarity}`))}</span>
-              <span style="font-variant-numeric:tabular-nums;">${o.percent.toFixed(2)}%</span>
+      box.innerHTML = `
+        <div class="vcs-active-head">
+          <div class="vcs-hero-art">${svg}</div>
+          <div style="display:flex;flex-direction:column;gap:10px;min-width:0;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <strong style="font-size:1.12rem;">${V.escapeHtml(V.pick(c.name))}</strong>
+              <button type="button" class="v-btn v-btn-secondary v-btn-sm" id="vcsOddsBtn">
+                % ${V.escapeHtml(V.t('action.odds'))}
+              </button>
             </div>
-            <div class="vc-pool-name" title="${V.escapeHtml(o.name)}">${V.escapeHtml(o.name)}</div>
-            <div class="vc-pool-val">${V.UI.formatCurrencyInline(o.sellCurrency, o.baseValue)}</div>
+
+            <div class="v-toolbar">
+              <div class="v-seg" aria-label="${V.escapeHtml(V.t('cs.qtyLabel'))}">${qtyBtns}</div>
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.78rem;color:var(--v-text-secondary);cursor:pointer;">
+                <input type="checkbox" id="vcsFastChk" ${fastOpen ? 'checked' : ''} style="accent-color:var(--v-accent);" />
+                <span>${V.escapeHtml(V.t('cs.fastLabel'))}</span>
+              </label>
+            </div>
+
+            <div class="v-btn-row">
+              <button type="button"
+                class="v-btn v-btn-accent ${reqHold ? 'v-hold-btn' : ''}"
+                id="vcsOpenBtn"
+                ${reqHold ? 'data-hold-ms="800"' : ''}
+                ${canOpen ? '' : 'disabled'}>
+                <span>${V.escapeHtml(locked
+                  ? V.t('cs.lvlReq', { lvl: c.minLevel })
+                  : V.t(reqHold ? 'cs.btnOpenHold' : 'cs.btnOpen', { price: priceStr }))}</span>
+              </button>
+            </div>
           </div>
-        `;
-      }).join('');
-    }
-
-    // --- ROZPOCZĘCIE OTWIERANIA (COMMIT-BEFORE-ANIMATE) ---
-    function startOpen() {
-      if (isRolling || V.isBusy()) return;
-      const caseDef = getSelectedCase();
-      if (!caseDef) return;
-
-      const res = V.openCase(caseDef.id, { count: openCount });
-      if (!res.ok) {
-        V.toast(V.errorMessage(res.errorCode, res), 'error');
-        return;
-      }
-
-      processedDrops.clear();
-      lastResult = res;
-
-      const s = V.State.getState();
-      const animLevel = V.Fx.getAnimLevel();
-      const instant = animLevel === 'off' || Boolean(s && s.settings && s.settings.fastOpen);
-
-      if (instant) {
-        renderInstantLanding(res);
-        finalizeReveal(res);
-        return;
-      }
-
-      if (!V.acquireLock('cases', 12000)) return;
-      isRolling = true;
-      updateOpenButton();
-
-      const resArea = rootEl && rootEl.querySelector('#vcResultArea');
-      if (resArea) resArea.innerHTML = '';
-
-      runReelAnimations(res, animLevel);
-    }
-
-    function renderInstantLanding(res) {
-      const wrap = rootEl && rootEl.querySelector('#vcReelsWrap');
-      if (!wrap) return;
-      const { tileW, step } = getTileMetrics();
-
-      const reelsHtml = res.drops.map((drop, r) => {
-        const tiles = generateStripItems(res.caseDef, drop, 'off');
-        const tilesHtml = tiles.map((t) => {
-          const rCol = (V.Catalog.RARITIES[t.rarity] || V.Catalog.RARITIES.common).color;
-          return buildReelTileHtml(t.item, rCol, t.finish, t.isWinner);
-        }).join('');
-        return `
-          <div class="vc-reel" data-reel-idx="${r}">
-            <div class="vc-reel-pointer"></div>
-            <div class="vc-reel-track">${tilesHtml}</div>
-          </div>
-        `;
-      }).join('');
-
-      wrap.innerHTML = reelsHtml;
-
-      wrap.querySelectorAll('.vc-reel').forEach((reelEl) => {
-        const track = reelEl.querySelector('.vc-reel-track');
-        const vpW = reelEl.clientWidth || 600;
-        const centerTarget = WIN_INDEX * step + tileW / 2 - vpW / 2;
-        if (track) track.style.transform = `translate3d(${-Math.round(centerTarget)}px, 0, 0)`;
-        const winSlot = reelEl.querySelector('.vc-win-slot');
-        if (winSlot) winSlot.classList.add('is-winner');
-      });
-    }
-
-    function runReelAnimations(res, animLevel) {
-      const wrap = rootEl && rootEl.querySelector('#vcReelsWrap');
-      if (!wrap) {
-        finishRollCleanup(res);
-        return;
-      }
-
-      clearAnimations();
-      const { tileW, step } = getTileMetrics();
-      const baseDuration = animLevel === 'medium' ? 2500 : 4100;
-
-      // Budujemy paski dla każdego otwieranego slotu (1–3)
-      const reelsData = res.drops.map((drop, r) => {
-        const tiles = generateStripItems(res.caseDef, drop, animLevel);
-        const tilesHtml = tiles.map((t) => {
-          const rCol = (V.Catalog.RARITIES[t.rarity] || V.Catalog.RARITIES.common).color;
-          return buildReelTileHtml(t.item, rCol, t.finish, t.isWinner);
-        }).join('');
-        return { r, drop, tilesHtml };
-      });
-
-      wrap.innerHTML = reelsData.map((rd) => `
-        <div class="vc-reel" data-reel-idx="${rd.r}">
-          <div class="vc-reel-pointer"></div>
-          <div class="vc-reel-track">${rd.tilesHtml}</div>
         </div>
-      `).join('');
+      `;
+    }
 
-      const reelEls = Array.from(wrap.querySelectorAll('.vc-reel'));
-      const animTracks = reelEls.map((reelEl, idx) => {
-        const track = reelEl.querySelector('.vc-reel-track');
-        const pointer = reelEl.querySelector('.vc-reel-pointer');
-        const vpW = reelEl.clientWidth || 600;
-        // Losowe przesunięcie wewnątrz zwycięskiego kafelka (±34% szerokości -> efekt napięcia)
-        const jitter = (V.Rng.randomFloat() - 0.5) * tileW * 0.68;
-        const targetX = WIN_INDEX * step + tileW / 2 + jitter - vpW / 2;
-        const duration = baseDuration + idx * 320;
-        return {
-          reelEl,
-          track,
-          pointer,
-          vpW,
-          targetX,
-          duration,
-          lastTileIdx: -1,
-          done: false
-        };
-      });
+    function renderResults() {
+      const host = rootEl && rootEl.querySelector('#vcsResultHost');
+      if (!host || isRolling) return;
 
-      const startTime = performance.now();
-      activeRollCtx = { res, animTracks };
-
-      function frame(now) {
-        if (!activeRollCtx || !rootEl) return;
-        const elapsed = now - startTime;
-        let allDone = true;
-
-        for (let i = 0; i < animTracks.length; i++) {
-          const tr = animTracks[i];
-          const progress = Math.min(1, elapsed / tr.duration);
-          // Płynne hamowanie CS (szybki start, długie dramatyczne zwalnianie)
-          const eased = 1 - Math.pow(1 - progress, 4.5);
-          const x = tr.targetX * eased;
-
-          if (tr.track) {
-            tr.track.style.transform = `translate3d(${-x.toFixed(2)}px, 0, 0)`;
-          }
-
-          // Wykrycie kafelka przechodzącego przez linię środka -> dźwięk tykania + puls wskazówki
-          const centerOffset = x + tr.vpW / 2;
-          const tileIdx = Math.floor(centerOffset / step);
-          if (tileIdx !== tr.lastTileIdx && progress < 0.995) {
-            tr.lastTileIdx = tileIdx;
-            if (i === 0 || animTracks.length === 1 || progress > 0.72) {
-              V.Audio.playTick(1 - progress * 0.65, 'case');
-            }
-            if (tr.pointer) {
-              tr.pointer.classList.add('tick');
-              setTimeout(() => tr.pointer && tr.pointer.classList.remove('tick'), 55);
-            }
-          }
-
-          if (progress < 1) {
-            allDone = false;
-          } else if (!tr.done) {
-            tr.done = true;
-            const winSlot = tr.reelEl.querySelector('.vc-win-slot');
-            if (winSlot) winSlot.classList.add('is-winner');
-          }
-        }
-
-        if (!allDone) {
-          rafIds.push(requestAnimationFrame(frame));
-        } else {
-          finishRollCleanup(res);
-        }
+      if (!lastResult || !lastResult.drops || !lastResult.drops.length) {
+        host.innerHTML = '';
+        return;
       }
-
-      rafIds.push(requestAnimationFrame(frame));
-    }
-
-    function skipAnimation() {
-      if (!isRolling || !activeRollCtx) return;
-      const { res, animTracks } = activeRollCtx;
-      clearAnimations();
-
-      animTracks.forEach((tr) => {
-        if (tr.track) {
-          tr.track.style.transform = `translate3d(${-Math.round(tr.targetX)}px, 0, 0)`;
-        }
-        const winSlot = tr.reelEl.querySelector('.vc-win-slot');
-        if (winSlot) winSlot.classList.add('is-winner');
-      });
-
-      finishRollCleanup(res);
-    }
-
-    function finishRollCleanup(res) {
-      activeRollCtx = null;
-      isRolling = false;
-      V.releaseLock('cases');
-      updateOpenButton();
-      finalizeReveal(res);
-    }
-
-    function finalizeReveal(res) {
-      // Dźwięk i cząsteczki dopasowane do najwyższej trafionej rzadkości
-      const bestDrop = res.drops.slice().sort((a, b) => (b.rarityDef.order - a.rarityDef.order) || (b.valueMc - a.valueMc))[0];
-      const bestRarity = bestDrop ? bestDrop.rarity : res.highestRarity;
-      const bestFinish = bestDrop ? bestDrop.finish : 'standard';
-
-      V.Audio.playRarityDrop(bestRarity, bestFinish);
-      const stageEl = rootEl && rootEl.querySelector('#vcStage');
-      V.Fx.celebrateRarity(bestRarity, bestFinish, stageEl);
-
-      if (res.overflowSold && Object.keys(res.overflowSold).length > 0) {
-        V.toast(V.t('cases.overflowNotice', { val: V.UI.formatCurrencyMapPlain(res.overflowSold, '+') }), 'warn', 4000);
-      }
-
-      renderResultBox();
-      renderCaseSelector();
-      updateOpenButton();
-    }
-
-    // --- PANEL WYNIKÓW PO OTWARCIU ---
-    function getRemainingActionableDrops() {
-      if (!lastResult || !Array.isArray(lastResult.drops)) return [];
-      return lastResult.drops.filter((d) => {
-        if (!d || !d.uid || processedDrops.has(d.uid)) return false;
-        const live = V.Inventory.getItemByUid(d.uid);
-        return Boolean(live && !live.locked);
-      });
-    }
-
-    function renderResultBox() {
-      const area = rootEl && rootEl.querySelector('#vcResultArea');
-      if (!area || !lastResult) return;
 
       const newSet = new Set(lastResult.newlyDiscoveredIds || []);
-      const actionable = getRemainingActionableDrops();
+      let hasUnlockedLive = false;
 
-      // Obliczenie sumy sprzedaży i rozkładu dla pozostałych odblokowanych dropów
-      const sellMap = {};
-      let salvageTotal = 0;
-      actionable.forEach((d) => {
-        const cur = d.sellCurrency || 'MC';
-        sellMap[cur] = (sellMap[cur] || 0) + (d.value || 0);
-        salvageTotal += (d.salvageValue || 0);
-      });
-
-      const cardsHtml = lastResult.drops.map((origDrop) => {
-        const status = processedDrops.get(origDrop.uid);
-        const liveItem = status ? null : V.Inventory.getEnrichedItem(origDrop.uid);
-        const displayItem = liveItem || origDrop;
-        const isNew = newSet.has(origDrop.itemId);
+      const cardsHtml = lastResult.drops.map((orig) => {
+        const mark = actionMap.get(orig.uid);
+        const live = mark ? null : V.Inventory.getEnrichedItem(orig.uid);
+        const display = live || orig;
+        if (live && !live.locked) hasUnlockedLive = true;
 
         let overlay = '';
-        if (status === 'sold') {
-          overlay = `<div class="vc-drop-status">${V.escapeHtml(V.t('cases.soldTag'))}</div>`;
-        } else if (status === 'salvaged') {
-          overlay = `<div class="vc-drop-status" style="color:var(--c-sh);">${V.escapeHtml(V.t('cases.salvagedTag'))}</div>`;
-        } else if (!liveItem) {
-          // Został sprzedany z zewnątrz (np. w modalu szczegółów) albo przez overflow
-          overlay = `<div class="vc-drop-status">${V.escapeHtml(V.t('cases.soldTag'))}</div>`;
-        }
+        if (mark === 'sold') overlay = `<div class="vcs-sold-overlay">${V.escapeHtml(V.t('cs.soldTag'))}</div>`;
+        else if (mark === 'salvaged') overlay = `<div class="vcs-sold-overlay" style="color:var(--c-sh);">${V.escapeHtml(V.t('cs.salvagedTag'))}</div>`;
+        else if (!live) overlay = `<div class="vcs-sold-overlay">${V.escapeHtml(V.t('cs.soldTag'))}</div>`;
 
         return `
-          <div class="vc-drop-wrap">
-            ${isNew ? `<span class="vc-new-badge">${V.escapeHtml(V.t('cases.newTag'))}</span>` : ''}
-            ${V.UI.renderItemCard(displayItem, {
-              showActions: Boolean(liveItem),
-              showLock: Boolean(liveItem),
-              clickableDetail: Boolean(liveItem)
+          <div class="vcs-drop-wrap">
+            ${newSet.has(orig.itemId) ? `<span class="vcs-new-badge">${V.escapeHtml(V.t('cs.newTag'))}</span>` : ''}
+            ${V.UI.renderItemCard(display, {
+              showActions: Boolean(live),
+              showLock: Boolean(live),
+              clickableDetail: Boolean(live)
             })}
             ${overlay}
           </div>
         `;
       }).join('');
 
-      const caseDef = getSelectedCase();
-      const totalCost = caseDef ? caseDef.price * openCount : 0;
-      const canReopen = Boolean(caseDef && V.Economy.canAfford(caseDef.currency, totalCost) && !isRolling);
-      const reopenPrice = caseDef ? `${V.formatNumber(totalCost)} ${V.t(`currency.${caseDef.currency}.short`)}` : '';
+      const overflowHtml = lastResult.overflowSold && Object.keys(lastResult.overflowSold).length
+        ? `<div style="font-size:0.78rem;color:var(--v-warn);">${V.escapeHtml(V.t('cs.overflowMsg', { val: V.UI.formatCurrencyMapPlain(lastResult.overflowSold) }))}</div>`
+        : '';
 
-      area.innerHTML = `
-        <div class="vc-result-box">
+      host.innerHTML = `
+        <div class="v-box" style="width:100%;background:rgba(14,19,30,0.94);">
           <div class="v-box-head">
-            <span class="v-box-label">${V.escapeHtml(V.t('cases.resultTitle'))}</span>
-            <span style="font-size:0.84rem;color:var(--v-text-secondary);">
-              ${V.escapeHtml(V.t('cases.totalVal'))}:
-              <strong style="color:var(--c-mc);">${V.formatNumber(lastResult.totalValueMc)} MC</strong>
-            </span>
+            <div>
+              <strong style="font-size:0.95rem;">${V.escapeHtml(V.t('cs.resultTitle', { n: lastResult.drops.length }))}</strong>
+              <span style="margin-left:10px;font-size:0.8rem;color:var(--c-mc);font-weight:700;">
+                ${V.escapeHtml(V.t('cs.totalVal', { val: `${V.formatNumber(lastResult.totalValueMc)} MC` }))}
+              </span>
+            </div>
+            ${hasUnlockedLive ? `
+              <div class="v-btn-row">
+                <button type="button" class="v-btn v-btn-ok v-btn-sm" id="vcsSellAllBtn">${V.escapeHtml(V.t('cs.sellAllDrops'))}</button>
+                <button type="button" class="v-btn v-btn-secondary v-btn-sm" id="vcsSalvageAllBtn">${V.escapeHtml(V.t('cs.salvageAllDrops'))}</button>
+              </div>
+            ` : ''}
           </div>
-
-          <div class="vc-result-cards">${cardsHtml}</div>
-
-          <div class="v-btn-row" style="justify-content:center;">
-            ${actionable.length > 0 ? `
-              <button type="button" class="v-btn v-btn-secondary v-btn-sm" id="vcSellAllDropBtn">
-                ${V.escapeHtml(V.t('cases.sellDropAll', { val: V.UI.formatCurrencyMapPlain(sellMap, '+') }))}
-              </button>
-              <button type="button" class="v-btn v-btn-secondary v-btn-sm" id="vcSalvageAllDropBtn">
-                ${V.escapeHtml(V.t('cases.salvageDropAll', { sh: V.formatNumber(salvageTotal) }))}
-              </button>
-            ` : `
-              <span style="font-size:0.78rem;color:var(--v-text-muted);">${V.escapeHtml(V.t('cases.keepInInv'))}</span>
-            `}
-            <button type="button" class="v-btn v-btn-accent v-btn-sm" id="vcReopenBtn" ${canReopen ? '' : 'disabled'}>
-              ${V.escapeHtml(V.t('cases.openAgain', { price: reopenPrice }))}
-            </button>
-          </div>
+          ${overflowHtml}
+          <div class="vcs-drops-grid">${cardsHtml}</div>
         </div>
       `;
     }
 
-    // --- PODPIĘCIE ZDARZEŃ DOM ---
-    function bindEvents() {
-      if (!rootEl) return;
+    function renderPreview() {
+      const wrap = rootEl && rootEl.querySelector('#vcsPreviewGrid');
+      if (!wrap) return;
+      const c = getSelectedCase();
+      if (!c) { wrap.innerHTML = ''; return; }
 
-      const selGrid = rootEl.querySelector('#vcSelectorGrid');
-      if (selGrid) {
-        selGrid.addEventListener('click', (e) => {
-          if (isRolling) return;
-          const btn = e.target.closest('[data-vc-select]');
-          if (!btn) return;
-          const nextId = btn.dataset.vcSelect;
-          if (nextId === selectedCaseId) return;
-          selectedCaseId = nextId;
-          lastResult = null;
-          processedDrops.clear();
-          V.Audio.playClick();
-          renderCaseSelector();
-          renderIdleReels();
-          updateOpenButton();
-          renderCaseContents();
-          const area = rootEl.querySelector('#vcResultArea');
-          if (area) area.innerHTML = '';
-        });
+      const odds = V.getContainerOdds('case', c.id);
+      wrap.innerHTML = odds.map((o) => {
+        const col = o.rarityDef ? o.rarityDef.color : '#94a3b8';
+        const svg = V.Art && o.item ? V.Art.renderItemArt(o.item, { rarityColor: col }) : '';
+        return `
+          <div class="vcs-preview-tile" style="--r-col:${col};">
+            <div class="vcs-preview-art">${svg}</div>
+            <div style="font-size:0.68rem;font-weight:700;line-height:1.15;color:var(--v-text);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${V.escapeHtml(o.name)}</div>
+            <div style="display:flex;justify-content:space-between;font-size:0.66rem;margin-top:auto;">
+              <span style="color:${col};font-weight:700;">${o.percent.toFixed(1)}%</span>
+              <span style="color:var(--v-text-muted);">${V.formatCompact(o.baseValue)} ${V.escapeHtml(V.t(`currency.${o.sellCurrency}.short`))}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function buildStripHtml(caseDef, winItem) {
+      const slots = [];
+      for (let i = 0; i < STRIP_LEN; i++) {
+        let def = null;
+        let finish = 'standard';
+        if (i === WIN_INDEX && winItem) {
+          def = V.Catalog.getItem(winItem.itemId);
+          finish = winItem.finish || 'standard';
+        } else {
+          const picked = V.Rng.pickWeighted(caseDef.pool, (e) => e.weight);
+          def = picked ? V.Catalog.getItem(picked.itemId) : null;
+        }
+        if (!def) continue;
+        const rCol = (V.Catalog.RARITIES[def.rarity] && V.Catalog.RARITIES[def.rarity].color) || '#94a3b8';
+        const svg = V.Art ? V.Art.renderItemArt(def, { rarityColor: rCol, finish }) : '';
+        const name = V.pick(def.name);
+        slots.push(`
+          <div class="vcs-reel-slot" style="--r-col:${rCol};">
+            <div class="vcs-reel-slot-art">${svg}</div>
+            <div class="vcs-reel-slot-name" title="${V.escapeHtml(name)}">${V.escapeHtml(name)}</div>
+          </div>
+        `);
+      }
+      return slots.join('');
+    }
+
+    function handleOpenCase() {
+      if (isRolling || V.isBusy()) return;
+      const c = getSelectedCase();
+      if (!c) return;
+
+      const res = V.openCase(c.id, openQty);
+      if (!res.ok) {
+        V.toast(V.errorMessage(res.errorCode, res), 'error');
+        return;
       }
 
-      rootEl.querySelectorAll('[data-vc-count]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          if (isRolling) return;
-          const next = Number(btn.dataset.vcCount) || 1;
-          if (next === openCount) return;
-          openCount = next;
-          V.Audio.playClick();
-          rootEl.querySelectorAll('[data-vc-count]').forEach((b) => {
-            b.classList.toggle('active', Number(b.dataset.vcCount) === openCount);
-          });
-          renderIdleReels();
-          updateOpenButton();
+      lastResult = null;
+      actionMap.clear();
+
+      const s = V.State.getState();
+      const fastOpen = Boolean(s && s.settings && s.settings.fastOpen);
+      const animLevel = V.Fx && V.Fx.getAnimLevel ? V.Fx.getAnimLevel() : 'full';
+      const reelsHost = rootEl && rootEl.querySelector('#vcsReelsHost');
+
+      if (fastOpen || animLevel === 'off' || !reelsHost) {
+        if (reelsHost) reelsHost.innerHTML = '';
+        finalizeDrops(res);
+        return;
+      }
+
+      if (!V.acquireLock('cases', 5500)) {
+        finalizeDrops(res);
+        return;
+      }
+
+      isRolling = true;
+      renderStageHeader();
+      renderResults();
+
+      const durationMs = animLevel === 'medium' ? 1450 : 2800;
+      reelsHost.innerHTML = `<div class="vcs-reels">${res.drops.map((d, idx) => `
+        <div class="vcs-reel-wrap" data-reel-idx="${idx}">
+          <div class="vcs-needle"></div>
+          <div class="vcs-reel-strip">${buildStripHtml(res.caseDef, d)}</div>
+        </div>
+      `).join('')}</div>`;
+
+      // Uruchomienie animacji po ułożeniu DOM
+      requestAnimationFrame(() => {
+        if (!rootEl) return;
+        const wraps = reelsHost.querySelectorAll('.vcs-reel-wrap');
+        wraps.forEach((wrap) => {
+          const strip = wrap.querySelector('.vcs-reel-strip');
+          if (!strip) return;
+          const half = wrap.clientWidth / 2;
+          const jitter = V.Rng.randomInt(-28, 28);
+          const targetX = -(8 + WIN_INDEX * SLOT_STEP + 56 - half + jitter);
+          strip.style.transition = `transform ${durationMs}ms cubic-bezier(0.12, 0.85, 0.18, 1)`;
+          strip.style.transform = `translate3d(${targetX}px, 0, 0)`;
         });
       });
 
-      const fastChk = rootEl.querySelector('#vcFastOpenChk');
-      if (fastChk) {
-        fastChk.addEventListener('change', () => {
-          V.State.updateSettings({ fastOpen: fastChk.checked });
-          V.Audio.playToggle(fastChk.checked);
+      if (V.Audio && typeof V.Audio.playReelTick === 'function') {
+        V.Audio.playReelTick();
+      } else if (V.Audio) {
+        V.Audio.playClick();
+      }
+
+      clearRollTimer();
+      rollTimer = setTimeout(() => {
+        rollTimer = null;
+        isRolling = false;
+        V.releaseLock('cases');
+        finalizeDrops(res);
+      }, durationMs + 140);
+    }
+
+    function finalizeDrops(res) {
+      lastResult = res;
+      renderStageHeader();
+      renderResults();
+
+      // Dźwięk i efekt pod najwyższą trafioną rzadkość
+      let best = res.drops[0];
+      res.drops.forEach((d) => {
+        if (d.rarityDef.order > best.rarityDef.order || (d.rarityDef.order === best.rarityDef.order && d.valueMc > best.valueMc)) {
+          best = d;
+        }
+      });
+
+      if (best) {
+        if (V.Audio && V.Audio.playRarityDrop) V.Audio.playRarityDrop(best.rarity, best.finish);
+        const host = rootEl && rootEl.querySelector('#vcsResultHost');
+        if (V.Fx && V.Fx.celebrateRarity && best.rarityDef.order >= 2) {
+          V.Fx.celebrateRarity(best.rarity, best.finish, host);
+        }
+      }
+    }
+
+    function renderLayout() {
+      if (!rootEl) return;
+
+      const curChips = CURRENCY_FILTERS.map((code) => {
+        const active = currencyFilter === code;
+        const cDef = code !== 'all' ? V.Catalog.CURRENCIES[code] : null;
+        return `<button type="button" class="v-chip ${active ? 'active' : ''}" data-vcs-cur="${code}" style="${!active && cDef ? `color:${cDef.color};border-color:${cDef.color}55;` : ''}">${V.escapeHtml(code === 'all' ? V.t('cs.filterAll') : V.t(`currency.${code}.short`))}</button>`;
+      }).join('');
+
+      rootEl.innerHTML = `
+        <div class="v-box">
+          <div class="v-box-head">
+            <span class="v-box-label">${V.escapeHtml(V.t('games.cases'))}</span>
+            <div class="v-filter-chips" id="vcsCurChips">${curChips}</div>
+          </div>
+          <div class="vcs-grid" id="vcsGrid"></div>
+        </div>
+
+        <div class="v-stage" style="align-items:stretch;gap:14px;">
+          <div id="vcsStageHead"></div>
+          <div id="vcsReelsHost"></div>
+          <div id="vcsResultHost"></div>
+        </div>
+
+        <div class="v-box">
+          <div class="v-box-head">
+            <span class="v-box-label">${V.escapeHtml(V.t('cs.contentsTitle'))}</span>
+          </div>
+          <div class="vcs-preview-grid" id="vcsPreviewGrid"></div>
+        </div>
+      `;
+
+      renderGrid();
+      renderStageHeader();
+      renderResults();
+      renderPreview();
+      bindEvents();
+    }
+
+    function bindEvents() {
+      if (!rootEl) return;
+
+      const chips = rootEl.querySelector('#vcsCurChips');
+      if (chips) {
+        chips.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-vcs-cur]');
+          if (!b || isRolling) return;
+          currencyFilter = b.dataset.vcsCur;
+          chips.querySelectorAll('[data-vcs-cur]').forEach((el) => el.classList.toggle('active', el.dataset.vcsCur === currencyFilter));
+          const list = getFilteredCases();
+          if (list.length && !list.some((c) => c.id === selectedCaseId)) {
+            selectedCaseId = list[0].id;
+            lastResult = null;
+            actionMap.clear();
+            const rh = rootEl.querySelector('#vcsReelsHost');
+            if (rh) rh.innerHTML = '';
+          }
+          if (V.Audio) V.Audio.playClick();
+          renderGrid();
+          renderStageHeader();
+          renderResults();
+          renderPreview();
         });
       }
 
-      const oddsBtn = rootEl.querySelector('#vcOddsBtn');
-      if (oddsBtn) {
-        oddsBtn.addEventListener('click', () => {
-          const c = getSelectedCase();
-          if (c) V.UI.openOddsModal('case', c.id);
+      const grid = rootEl.querySelector('#vcsGrid');
+      if (grid) {
+        grid.addEventListener('click', (e) => {
+          const tile = e.target.closest('[data-vcs-case]');
+          if (!tile || isRolling) return;
+          selectedCaseId = tile.dataset.vcsCase;
+          lastResult = null;
+          actionMap.clear();
+          const rh = rootEl.querySelector('#vcsReelsHost');
+          if (rh) rh.innerHTML = '';
+          if (V.Audio) V.Audio.playClick();
+          renderGrid();
+          renderStageHeader();
+          renderResults();
+          renderPreview();
         });
       }
 
-      const openBtn = rootEl.querySelector('#vcOpenBtn');
-      if (openBtn) openBtn.addEventListener('click', startOpen);
-
-      const skipBtn = rootEl.querySelector('#vcSkipBtn');
-      if (skipBtn) skipBtn.addEventListener('click', skipAnimation);
-
-      // Delegacja akcji na panelu wyników
-      const resArea = rootEl.querySelector('#vcResultArea');
-      if (resArea) {
-        resArea.addEventListener('click', (e) => {
-          if (e.target.closest('#vcReopenBtn')) {
-            startOpen();
+      const head = rootEl.querySelector('#vcsStageHead');
+      if (head) {
+        head.addEventListener('click', (e) => {
+          const qBtn = e.target.closest('[data-vcs-qty]');
+          if (qBtn && !isRolling) {
+            openQty = Number(qBtn.dataset.vcsQty) || 1;
+            if (V.Audio) V.Audio.playClick();
+            renderStageHeader();
             return;
           }
+          if (e.target.closest('#vcsOddsBtn')) {
+            const c = getSelectedCase();
+            if (c) V.UI.openOddsModal('case', c.id);
+            return;
+          }
+          const oBtn = e.target.closest('#vcsOpenBtn');
+          if (oBtn && !oBtn.disabled && !oBtn.hasAttribute('data-hold-ms')) {
+            handleOpenCase();
+          }
+        });
 
-          if (e.target.closest('#vcSellAllDropBtn')) {
-            const uids = getRemainingActionableDrops().map((d) => d.uid);
-            if (!uids.length) return;
-            const res = V.Inventory.sellMany(uids, { reason: 'case_quick_sell' });
-            if (res.ok) {
-              uids.forEach((u) => processedDrops.set(u, 'sold'));
-              V.Audio.playSell();
-              V.toast(V.t('profile.sold', { amount: V.UI.formatCurrencyMapPlain(res.received, ''), currency: '' }).replace(/\s+\.$/, '.'), 'ok');
-              renderResultBox();
-              updateOpenButton();
+        head.addEventListener('vault:holdconfirm', (e) => {
+          const oBtn = e.target.closest('#vcsOpenBtn');
+          if (oBtn && !oBtn.disabled) handleOpenCase();
+        });
+
+        head.addEventListener('change', (e) => {
+          if (e.target && e.target.id === 'vcsFastChk') {
+            V.State.updateSettings({ fastOpen: e.target.checked });
+            if (V.Audio && V.Audio.playToggle) V.Audio.playToggle(e.target.checked);
+          }
+        });
+      }
+
+      const resHost = rootEl.querySelector('#vcsResultHost');
+      if (resHost) {
+        resHost.addEventListener('click', (e) => {
+          if (e.target.closest('#vcsSellAllBtn') && lastResult) {
+            const uids = lastResult.drops.filter((d) => !actionMap.has(d.uid)).map((d) => d.uid);
+            const r = V.Inventory.sellMany(uids, { reason: 'sell_case_drops', skipMega: true });
+            if (r.ok) {
+              r.soldItems.forEach((it) => actionMap.set(it.uid, 'sold'));
+              if (V.Audio) V.Audio.playSell();
+              V.toast(V.t('profile.sold', { amount: V.UI.formatCurrencyMapPlain(r.received), currency: '' }).replace(/\s+\.$/, '.'), 'ok');
+              renderResults();
             } else {
-              V.toast(V.errorMessage(res.errorCode, res), 'error');
+              V.toast(V.errorMessage(r.errorCode, r), 'warn');
             }
             return;
           }
-
-          if (e.target.closest('#vcSalvageAllDropBtn')) {
-            const uids = getRemainingActionableDrops().map((d) => d.uid);
-            if (!uids.length) return;
-            const res = V.Inventory.salvageMany(uids, { reason: 'case_quick_salvage' });
-            if (res.ok) {
-              uids.forEach((u) => processedDrops.set(u, 'salvaged'));
-              V.Audio.playSalvage();
-              V.toast(V.t('profile.salvaged', { amount: V.formatNumber(res.shards) }), 'ok');
-              renderResultBox();
-              updateOpenButton();
+          if (e.target.closest('#vcsSalvageAllBtn') && lastResult) {
+            const uids = lastResult.drops.filter((d) => !actionMap.has(d.uid)).map((d) => d.uid);
+            const r = V.Inventory.salvageMany(uids, { reason: 'salvage_case_drops', skipMega: true });
+            if (r.ok) {
+              r.salvagedItems.forEach((it) => actionMap.set(it.uid, 'salvaged'));
+              if (V.Audio) V.Audio.playSalvage();
+              V.toast(V.t('profile.salvaged', { amount: V.formatNumber(r.shards) }), 'ok');
+              renderResults();
             } else {
-              V.toast(V.errorMessage(res.errorCode, res), 'error');
+              V.toast(V.errorMessage(r.errorCode, r), 'warn');
             }
             return;
           }
-
           const lockBtn = e.target.closest('[data-item-lock]');
           if (lockBtn) {
             e.stopPropagation();
-            const res = V.Inventory.toggleLock(lockBtn.dataset.itemLock);
-            if (res.ok) {
-              V.Audio.playLock(res.locked);
-              renderResultBox();
-            }
+            const r = V.Inventory.toggleLock(lockBtn.dataset.itemLock);
+            if (r.ok) { if (V.Audio) V.Audio.playLock(r.locked); renderResults(); }
             return;
           }
-
           const sellBtn = e.target.closest('[data-item-sell]');
-          if (sellBtn) {
+          if (sellBtn && !sellBtn.disabled) {
             e.stopPropagation();
-            if (sellBtn.disabled) return;
-            const uid = sellBtn.dataset.itemSell;
-            const res = V.Inventory.sellItem(uid);
-            if (res.ok) {
-              processedDrops.set(uid, 'sold');
-              V.Audio.playSell();
-              V.toast(V.t('profile.sold', { amount: V.UI.formatCurrencyMapPlain(res.received, ''), currency: '' }).replace(/\s+\.$/, '.'), 'ok');
-              renderResultBox();
-              updateOpenButton();
-            } else {
-              V.toast(V.errorMessage(res.errorCode, res), 'error');
-            }
+            const r = V.Inventory.sellItem(sellBtn.dataset.itemSell);
+            if (r.ok) {
+              actionMap.set(sellBtn.dataset.itemSell, 'sold');
+              if (V.Audio) V.Audio.playSell();
+              V.toast(V.t('profile.sold', { amount: V.UI.formatCurrencyMapPlain(r.received), currency: '' }).replace(/\s+\.$/, '.'), 'ok');
+              renderResults();
+            } else { V.toast(V.errorMessage(r.errorCode, r), 'error'); }
             return;
           }
-
-          const salvageBtn = e.target.closest('[data-item-salvage]');
-          if (salvageBtn) {
+          const salvBtn = e.target.closest('[data-item-salvage]');
+          if (salvBtn && !salvBtn.disabled) {
             e.stopPropagation();
-            if (salvageBtn.disabled) return;
-            const uid = salvageBtn.dataset.itemSalvage;
-            const res = V.Inventory.salvageItem(uid);
-            if (res.ok) {
-              processedDrops.set(uid, 'salvaged');
-              V.Audio.playSalvage();
-              V.toast(V.t('profile.salvaged', { amount: V.formatNumber(res.shards) }), 'ok');
-              renderResultBox();
-              updateOpenButton();
-            } else {
-              V.toast(V.errorMessage(res.errorCode, res), 'error');
-            }
+            const r = V.Inventory.salvageItem(salvBtn.dataset.itemSalvage);
+            if (r.ok) {
+              actionMap.set(salvBtn.dataset.itemSalvage, 'salvaged');
+              if (V.Audio) V.Audio.playSalvage();
+              V.toast(V.t('profile.salvaged', { amount: V.formatNumber(r.shards) }), 'ok');
+              renderResults();
+            } else { V.toast(V.errorMessage(r.errorCode, r), 'error'); }
             return;
           }
-
           const card = e.target.closest('[data-item-detail]');
-          if (card) {
-            V.UI.openItemDetailModal(card.dataset.itemDetail);
-          }
+          if (card) V.UI.openItemDetailModal(card.dataset.itemDetail);
         });
       }
     }
 
-    // --- CYKL ŻYCIA MODUŁU (MOUNT / UNMOUNT) ---
     function mount(containerEl, vaultApi) {
       V = vaultApi;
       rootEl = containerEl;
       injectModuleStyles();
-
-      if (!selectedCaseId && V.Catalog.CASES.length) {
-        selectedCaseId = V.Catalog.CASES[0].id;
-      }
-
+      if (!selectedCaseId && V.Catalog.CASES.length) selectedCaseId = V.Catalog.CASES[0].id;
+      lastResult = null;
+      actionMap.clear();
       renderLayout();
 
-      // Nasłuch na zewnętrzne zmiany (np. sprzedaż w modalu szczegółów lub zmiana salda)
       unsubs.push(V.on('economy:balance', () => {
-        if (!isRolling) {
-          renderCaseSelector();
-          updateOpenButton();
-          if (lastResult) renderResultBox();
-        }
+        if (!isRolling) renderStageHeader();
       }));
-
       unsubs.push(V.on('inventory:sold', ({ soldItems }) => {
         if (lastResult && Array.isArray(soldItems)) {
-          soldItems.forEach((it) => processedDrops.set(it.uid, 'sold'));
-          if (!isRolling) renderResultBox();
+          soldItems.forEach((it) => {
+            if (lastResult.drops.some((d) => d.uid === it.uid)) actionMap.set(it.uid, 'sold');
+          });
+          if (!isRolling) renderResults();
         }
       }));
-
       unsubs.push(V.on('inventory:salvaged', ({ salvagedItems }) => {
         if (lastResult && Array.isArray(salvagedItems)) {
-          salvagedItems.forEach((it) => processedDrops.set(it.uid, 'salvaged'));
-          if (!isRolling) renderResultBox();
+          salvagedItems.forEach((it) => {
+            if (lastResult.drops.some((d) => d.uid === it.uid)) actionMap.set(it.uid, 'salvaged');
+          });
+          if (!isRolling) renderResults();
         }
       }));
-
       unsubs.push(V.on('inventory:locked', () => {
-        if (lastResult && !isRolling) renderResultBox();
+        if (!isRolling) renderResults();
       }));
-
-      unsubs.push(V.on('state:change', ({ reason }) => {
-        if (reason === 'settings' && rootEl) {
-          const chk = rootEl.querySelector('#vcFastOpenChk');
-          const s = V.State.getState();
-          if (chk && s && s.settings) chk.checked = Boolean(s.settings.fastOpen);
-        }
-      }));
-
-      keydownHandler = (e) => {
-        if (e.code !== 'Space') return;
-        const tag = (e.target && e.target.tagName || '').toLowerCase();
-        if (tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'button') return;
-        if (document.querySelector('.v-modal-backdrop.open')) return;
-        e.preventDefault();
-        if (isRolling) skipAnimation();
-        else startOpen();
-      };
-      document.addEventListener('keydown', keydownHandler);
     }
 
     function unmount() {
-      clearAnimations();
+      clearRollTimer();
       if (isRolling) {
         isRolling = false;
-        activeRollCtx = null;
         V.releaseLock('cases');
       }
       unsubs.forEach((fn) => { try { fn(); } catch (e) {} });
       unsubs = [];
-      if (keydownHandler) {
-        document.removeEventListener('keydown', keydownHandler);
-        keydownHandler = null;
-      }
       rootEl = null;
     }
 
@@ -1236,31 +871,22 @@
       renderLayout();
     }
 
-    function onThemeChange() {
-      if (!rootEl || isRolling) return;
-      renderCaseSelector();
-      updateOpenButton();
-    }
-
     return {
       id: 'cases',
       category: 'shop',
       order: 10,
-      icon: '▣',
+      icon: '◆',
       titleKey: 'games.cases',
       descKey: 'ui.moduleDesc.cases',
       mount,
       unmount,
-      onLangChange,
-      onThemeChange
+      onLangChange
     };
   }
 
   function registerWithVault(vault) {
     if (!vault || !vault.I18n || typeof vault.registerGame !== 'function') return;
-    Object.keys(CASES_DICT).forEach((lang) => {
-      vault.I18n.registerDict(lang, CASES_DICT[lang]);
-    });
+    Object.keys(CASES_DICT).forEach((lang) => vault.I18n.registerDict(lang, CASES_DICT[lang]));
     vault.registerGame(createCasesModule());
   }
 
