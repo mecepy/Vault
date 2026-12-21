@@ -561,7 +561,10 @@
     </div>
   </div>
 
-  <!-- RDZEŃ, SILNIKI I GENERATOR SVG (KOLEJNOŚĆ MA ZNACZENIE) -->
+  <!-- INTEGRACJA Z MOTYWAMI STRONY GŁÓWNEJ (BEZPIECZNY FALLBACK) -->
+  <script src="../motywy.js" defer onerror="this.dataset.missing='1'"></script>
+
+  <!-- RDZEŃ, SILNIKI I GENERATOR SVG -->
   <script src="vault-i18n.js?v=2"></script>
   <script src="vault-crypto.js?v=2"></script>
   <script src="vault-rng.js?v=2"></script>
@@ -571,7 +574,7 @@
   <script src="vault-economy.js?v=2"></script>
   <script src="vault-inventory.js?v=2"></script>
 
-  <!-- Moduły audio i efektów z v1 (oraz lekki bezpiecznik, jeśli któregoś pliku zabraknie) -->
+  <!-- Moduły audio i efektów (z pełnym bezpiecznikiem) -->
   <script src="vault-audio.js?v=2"></script>
   <script src="vault-fx.js?v=2"></script>
   <script>
@@ -614,5 +617,73 @@
 
   <!-- WARSTWA WIZUALNA (GWIAZDY + 3D TILT) -->
   <script src="vault-polish.js?v=2"></script>
+
+  <!-- MOSTEK SYNCHRONIZACJI MOTYWÓW (motywy.js <-> MECEPY VAULT v2) -->
+  <script>
+    (function () {
+      'use strict';
+
+      const SEASON_ACCENTS = {
+        winter: '#60a5fa',
+        christmas: '#f87171',
+        swieta: '#f87171',
+        halloween: '#fb923c',
+        easter: '#a3e635',
+        spring: '#34d399',
+        summer: '#fbbf24',
+        valentine: '#f472b6',
+        newyear: '#fde047'
+      };
+
+      function detectAccentFromSite(vault) {
+        const root = document.documentElement;
+        const raw = [
+          root.dataset.theme || '',
+          root.dataset.season || '',
+          document.body ? document.body.className : '',
+          vault && vault.Economy ? (vault.Economy.getSeasonalEventInfo().id || '') : ''
+        ].join(' ').toLowerCase();
+
+        const keys = Object.keys(SEASON_ACCENTS);
+        for (let i = 0; i < keys.length; i++) {
+          if (raw.includes(keys[i])) return SEASON_ACCENTS[keys[i]];
+        }
+        return null;
+      }
+
+      function applyVaultThemeSync(vault) {
+        const s = vault && vault.State ? vault.State.getState() : null;
+        const enabled = !s || !s.settings || s.settings.themeSync !== false;
+        const root = document.documentElement;
+        root.dataset.themeSync = enabled ? 'on' : 'off';
+
+        if (!enabled) {
+          root.style.removeProperty('--v-accent');
+          return;
+        }
+        const accent = detectAccentFromSite(vault);
+        if (accent) root.style.setProperty('--v-accent', accent);
+        else root.style.removeProperty('--v-accent');
+      }
+
+      function bootBridge(vault) {
+        applyVaultThemeSync(vault);
+        if (vault && typeof vault.on === 'function') {
+          vault.on('state:change', ({ reason }) => {
+            if (reason === 'settings' || reason === 'import' || reason === 'reset') {
+              applyVaultThemeSync(vault);
+            }
+          });
+        }
+        window.addEventListener('load', () => applyVaultThemeSync(vault), { once: true });
+      }
+
+      if (window.MecepyVault && window.MecepyVault.State && window.MecepyVault.State.getState()) {
+        bootBridge(window.MecepyVault);
+      } else {
+        window.addEventListener('mecepy:vault:ready', (e) => bootBridge(e.detail), { once: true });
+      }
+    })();
+  </script>
 </body>
 </html>
