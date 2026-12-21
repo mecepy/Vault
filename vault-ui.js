@@ -1,1858 +1,1610 @@
 /* ==========================================================================
-   MECEPY VAULT — Etap 2 (3/3): Warstwa interfejsu, nawigacja, HUD,
-   Bank/Bonusy, Kuźnia Walut, Profil/Ekwipunek/Kolekcja/Zapis .txt i Ustawienia
-   Eksport pomocniczy: window.MecepyVault.UI
-   Zależności: window.MecepyVault (vault-core.js + moduły 1–9)
+   MECEPY VAULT v2 — Warstwa Interfejsu (Karty SVG, Filtry, Profil, Waluty)
+   Eksport globalny: window.VaultUI
    ========================================================================== */
 (function () {
   'use strict';
 
-  // Dodatkowe etykiety UI dla 3 języków (PL / EN / ES)
-  const UI_EXTRA_DICT = {
-    pl: {
-      'ui.hubComingSoon': 'Dostępne w kolejnym etapie',
-      'ui.hubStage': 'Etap {stage}',
-      'ui.hubOpenModule': 'Otwórz moduł',
-      'ui.hubActiveSession': 'Aktywna runda',
-      'ui.moduleDesc.cases': 'Skrzynki z paskiem losowania CS, podglądem szans % i otwieraniem 1×–3×.',
-      'ui.moduleDesc.packs': 'Paczki 3–5 kart kolekcjonerskich 3D z wykończeniami Foil, Holo i Gold.',
-      'ui.moduleDesc.scratch': 'Fizyczne zdrapki na Canvas dla walut MC, CR i sezonowych ST.',
-      'ui.moduleDesc.upgrader': 'Ryzykowne ulepszanie posiadanej karty lub waluty na droższy cel.',
-      'ui.moduleDesc.contracts': 'Kontrakty Trade-Up: wymień 5 przedmiotów na 1 o wyższej rzadkości.',
-      'ui.moduleDesc.mines': 'Saper 5×5 z dynamicznym mnożnikiem i wypłatą w dowolnym momencie.',
-      'ui.moduleDesc.crash': 'Mnożnik rakiety w czasie rzeczywistym — wypłać przed eksplozją.',
-      'ui.moduleDesc.plinko': 'Fizyka kulek odbijających się od pinów do koszyków mnożników.',
-      'ui.moduleDesc.safe': 'Otwieraj 3 z 9 skrytek sejfu i unikaj alarmu, by zgarnąć łup.',
-      'ui.hourlyBonusNote': 'Premia za poziom: +{pct}%',
-      'ui.bailoutUsage': 'Użyto dzisiaj: {used}/{max} • Majątek: {worth} MC',
-      'ui.bailoutAvailable': 'Dostępne — kliknij, aby odebrać awaryjne wsparcie.',
-      'ui.forgeUseStab': 'Stabilizator (+{bonus}% za {cost} SH)',
-      'ui.forgeHoldLabel': 'Przytrzymaj ({mult}×)',
-      'ui.forgeWinLoss': 'Kuźnia (sukces / błąd)',
-      'ui.noBestDrop': 'Brak',
-      'ui.discoveredCount': 'Trafiono: {count}×',
-      'ui.undiscovered': 'Nieodkryte',
-      'ui.itemKind.item': 'Przedmiot',
-      'ui.itemKind.card': 'Karta',
-      'ui.itemKind.collectible': 'Kolekcjonerski',
-      'ui.floatTier.pristine': 'Perfekcyjny (+50%)',
-      'ui.floatTier.mint': 'Idealny (+25%)',
-      'ui.floatTier.clean': 'Czysty (+10%)',
-      'ui.floatTier.standard': 'Standardowy',
-      'ui.floatTier.worn': 'Zużyty (-8%)',
-      'ui.importConfirmTitle': 'Potwierdź wczytanie zapisu (.txt)',
-      'ui.importConfirmDesc': 'Wczytanie pliku nadpisze obecny stan konta w tej przeglądarce (poprzedni zapis trafi do kopii bezpieczeństwa).',
-      'ui.importMetaDate': 'Data eksportu',
-      'ui.importMetaMode': 'Szyfrowanie',
-      'ui.importModePass': 'Chroniony hasłem użytkownika',
-      'ui.importModeAuto': 'Automatyczny klucz AES-256-GCM',
-      'ui.importHoldBtn': 'Przytrzymaj, aby wczytać zapis',
-      'ui.oddsTitle': 'Szanse trafienia (%)',
-      'ui.oddsBaseVal': 'Wartość bazowa',
-      'ui.emptyFiltered': 'Brak przedmiotów pasujących do wybranych filtrów.',
-      'ui.hudBonusReady': 'Odbierz!',
-      'ui.passNeedNotice': 'Plik wymaga hasła — wpisz je poniżej i przytrzymaj przycisk wczytania.'
-    },
-    en: {
-      'ui.hubComingSoon': 'Available in next stage',
-      'ui.hubStage': 'Stage {stage}',
-      'ui.hubOpenModule': 'Open module',
-      'ui.hubActiveSession': 'Active round',
-      'ui.moduleDesc.cases': 'CS-style roll cases with exact % odds preview and 1×–3× opening.',
-      'ui.moduleDesc.packs': '3D collectible card packs (3–5 cards) with Foil, Holo & Gold finishes.',
-      'ui.moduleDesc.scratch': 'Interactive Canvas scratch cards for MC, CR, and seasonal ST.',
-      'ui.moduleDesc.upgrader': 'Upgrade an owned item or currency into a higher-tier target.',
-      'ui.moduleDesc.contracts': 'Trade-Up Contracts: exchange 5 items for 1 higher rarity item.',
-      'ui.moduleDesc.mines': '5×5 Mines board with rising multipliers and instant cashout.',
-      'ui.moduleDesc.crash': 'Live rocket multiplier — cash out before the explosion.',
-      'ui.moduleDesc.plinko': 'Pin-bouncing ball physics dropping into multiplier buckets.',
-      'ui.moduleDesc.safe': 'Crack 3 of 9 vault compartments while avoiding the alarm.',
-      'ui.hourlyBonusNote': 'Level bonus: +{pct}%',
-      'ui.bailoutUsage': 'Used today: {used}/{max} • Net worth: {worth} MC',
-      'ui.bailoutAvailable': 'Eligible — click to claim emergency grant.',
-      'ui.forgeUseStab': 'Stabilizer (+{bonus}% for {cost} SH)',
-      'ui.forgeHoldLabel': 'Hold ({mult}×)',
-      'ui.forgeWinLoss': 'Forge (win / fail)',
-      'ui.noBestDrop': 'None',
-      'ui.discoveredCount': 'Found: {count}×',
-      'ui.undiscovered': 'Undiscovered',
-      'ui.itemKind.item': 'Item',
-      'ui.itemKind.card': 'Card',
-      'ui.itemKind.collectible': 'Collectible',
-      'ui.floatTier.pristine': 'Pristine (+50%)',
-      'ui.floatTier.mint': 'Mint (+25%)',
-      'ui.floatTier.clean': 'Clean (+10%)',
-      'ui.floatTier.standard': 'Standard',
-      'ui.floatTier.worn': 'Worn (-8%)',
-      'ui.importConfirmTitle': 'Confirm save import (.txt)',
-      'ui.importConfirmDesc': 'Loading this file will replace your current browser save (a safety backup is created automatically).',
-      'ui.importMetaDate': 'Exported at',
-      'ui.importMetaMode': 'Encryption',
-      'ui.importModePass': 'User passphrase protected',
-      'ui.importModeAuto': 'Automatic AES-256-GCM key',
-      'ui.importHoldBtn': 'Hold to restore save',
-      'ui.oddsTitle': 'Drop Odds (%)',
-      'ui.oddsBaseVal': 'Base value',
-      'ui.emptyFiltered': 'No items match the current filters.',
-      'ui.hudBonusReady': 'Claim!',
-      'ui.passNeedNotice': 'Passphrase required — enter it below and hold to restore.'
-    },
-    es: {
-      'ui.hubComingSoon': 'Disponible en la siguiente etapa',
-      'ui.hubStage': 'Etapa {stage}',
-      'ui.hubOpenModule': 'Abrir módulo',
-      'ui.hubActiveSession': 'Partida activa',
-      'ui.moduleDesc.cases': 'Cajas con tira estilo CS, probabilidades exactas y apertura 1×–3×.',
-      'ui.moduleDesc.packs': 'Sobres de 3–5 cartas 3D con acabados Foil, Holo y Oro.',
-      'ui.moduleDesc.scratch': 'Rascas interactivos en Canvas para MC, CR y fichas ST.',
-      'ui.moduleDesc.upgrader': 'Mejora un objeto o moneda hacia un objetivo de mayor valor.',
-      'ui.moduleDesc.contracts': 'Contratos Trade-Up: cambia 5 objetos por 1 de mayor rareza.',
-      'ui.moduleDesc.mines': 'Tablero Minas 5×5 con multiplicador creciente y retiro libre.',
-      'ui.moduleDesc.crash': 'Multiplicador de cohete en vivo — retira antes de explotar.',
-      'ui.moduleDesc.plinko': 'Física de bolas rebotando hacia casillas multiplicadoras.',
-      'ui.moduleDesc.safe': 'Abre 3 de 9 compartimentos de la bóveda evitando la alarma.',
-      'ui.hourlyBonusNote': 'Bono por nivel: +{pct}%',
-      'ui.bailoutUsage': 'Usado hoy: {used}/{max} • Patrimonio: {worth} MC',
-      'ui.bailoutAvailable': 'Disponible — pulsa para reclamar ayuda.',
-      'ui.forgeUseStab': 'Estabilizador (+{bonus}% por {cost} SH)',
-      'ui.forgeHoldLabel': 'Mantén ({mult}×)',
-      'ui.forgeWinLoss': 'Forja (éxito / fallo)',
-      'ui.noBestDrop': 'Ninguno',
-      'ui.discoveredCount': 'Obtenido: {count}×',
-      'ui.undiscovered': 'Sin descubrir',
-      'ui.itemKind.item': 'Objeto',
-      'ui.itemKind.card': 'Carta',
-      'ui.itemKind.collectible': 'Coleccionable',
-      'ui.floatTier.pristine': 'Impecable (+50%)',
-      'ui.floatTier.mint': 'Excelente (+25%)',
-      'ui.floatTier.clean': 'Limpio (+10%)',
-      'ui.floatTier.standard': 'Estándar',
-      'ui.floatTier.worn': 'Gastado (-8%)',
-      'ui.importConfirmTitle': 'Confirmar carga (.txt)',
-      'ui.importConfirmDesc': 'Cargar este archivo reemplazará tu progreso actual en este navegador (se creará una copia de seguridad automática).',
-      'ui.importMetaDate': 'Fecha de exportación',
-      'ui.importMetaMode': 'Cifrado',
-      'ui.importModePass': 'Protegido con contraseña',
-      'ui.importModeAuto': 'Clave automática AES-256-GCM',
-      'ui.importHoldBtn': 'Mantén para restaurar',
-      'ui.oddsTitle': 'Probabilidades (%)',
-      'ui.oddsBaseVal': 'Valor base',
-      'ui.emptyFiltered': 'No hay objetos que coincidan con los filtros.',
-      'ui.hudBonusReady': '¡Reclamar!',
-      'ui.passNeedNotice': 'Requiere contraseña — escríbela abajo y mantén pulsado para cargar.'
-    }
+  let V = null;
+  let currentView = 'shop';
+  let activeModule = { shop: null, games: null };
+  let forgeTab = 'transmute';
+  let forgeMult = 1;
+  let profileTab = 'overview';
+
+  // Stan zaawansowanych filtrów plecaka i kolekcji
+  const invFilters = {
+    kind: 'all',      // 'all' | 'item' | 'card'
+    line: 'all',      // 'all' | lineId
+    rarity: 'all',    // 'all' | rarityId
+    finish: 'all',    // 'all' | finishId
+    megaOnly: false,
+    sort: 'newest',
+    search: ''
   };
+  let colKindFilter = 'all';
+  let colRarityFilter = 'all';
 
-  // Planowane karty Hubów (aktywują się automatycznie, gdy dany plik mod-*.js wywoła Vault.registerGame)
-  const PLANNED_MODULES = {
-    shop: [
-      { id: 'cases',   icon: '▣', stage: 3, titleKey: 'games.cases',   descKey: 'ui.moduleDesc.cases' },
-      { id: 'packs',   icon: '♠', stage: 3, titleKey: 'games.packs',   descKey: 'ui.moduleDesc.packs' },
-      { id: 'scratch', icon: '✦', stage: 3, titleKey: 'games.scratch', descKey: 'ui.moduleDesc.scratch' }
-    ],
-    games: [
-      { id: 'upgrader',  icon: '▲', stage: 4, titleKey: 'games.upgrader',  descKey: 'ui.moduleDesc.upgrader' },
-      { id: 'contracts', icon: '⬢', stage: 4, titleKey: 'games.contracts', descKey: 'ui.moduleDesc.contracts' },
-      { id: 'mines',     icon: '◈', stage: 5, titleKey: 'games.mines',     descKey: 'ui.moduleDesc.mines' },
-      { id: 'crash',     icon: '⚡', stage: 5, titleKey: 'games.crash',     descKey: 'ui.moduleDesc.crash' },
-      { id: 'plinko',    icon: '◉', stage: 5, titleKey: 'games.plinko',    descKey: 'ui.moduleDesc.plinko' },
-      { id: 'safe',      icon: '⬡', stage: 5, titleKey: 'games.safe',      descKey: 'ui.moduleDesc.safe' }
-    ]
-  };
+  let bankInterval = null;
+  let toastHost = null;
+  let searchTimer = null;
 
-  const VALID_VIEWS = ['shop', 'games', 'forge', 'bank', 'profile', 'settings'];
-
-  // Stan lokalny UI
-  const uiState = {
-    view: 'shop',
-    profileTab: 'overview',
-    forgeTab: 'transmute',
-    forgeMult: 1,
-    forgeStabilizers: Object.create(null),
-    invSearch: '',
-    invSort: 'newest',
-    invRarity: 'all',
-    invFinish: 'all',
-    colRarity: 'all',
-    activeModule: { shop: null, games: null },
-    prevBalances: { MC: 0, SH: 0, CR: 0, NV: 0, ST: 0 },
-    searchDebounce: null
-  };
-
-  let V = null; // Referencja do window.MecepyVault
-
-  const $ = (id) => document.getElementById(id);
-
-  // =========================================================================
-  // 1. TŁO KOSMOSU (#spaceCanvas) — LEKKIE I RESPEKTUJĄCE POZIOM ANIMACJI
-  // =========================================================================
-  function initSpaceBackground() {
-    const canvas = $('spaceCanvas');
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    let stars = [];
-    let rafId = null;
-
-    function buildStars() {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = window.innerWidth || 800;
-      const h = window.innerHeight || 600;
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      const level = V && V.Fx ? V.Fx.getAnimLevel() : 'full';
-      const baseCount = w < 640 ? 48 : 88;
-      const count = level === 'off' ? 35 : (level === 'medium' ? Math.round(baseCount * 0.65) : baseCount);
-
-      stars = Array.from({ length: count }, () => ({
-        x: Math.random() * w,
-        y: Math.random() * h,
-        r: 0.45 + Math.random() * 1.25,
-        a: 0.18 + Math.random() * 0.55,
-        vy: 0.04 + Math.random() * 0.14,
-        phase: Math.random() * Math.PI * 2
-      }));
-    }
-
-    function drawStatic() {
-      const w = window.innerWidth || 800;
-      const h = window.innerHeight || 600;
-      ctx.clearRect(0, 0, w, h);
-      const isLight = document.documentElement.getAttribute('data-vault-theme-sync') === 'on' &&
-        ['dzien-bieli', 'dzien-google'].includes(document.documentElement.getAttribute('data-season') || '');
-      const col = isLight ? '15, 23, 42' : '255, 255, 255';
-
-      for (let i = 0; i < stars.length; i++) {
-        const s = stars[i];
-        ctx.fillStyle = `rgba(${col}, ${(s.a * (isLight ? 0.16 : 0.7)).toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
-    function loop(now) {
-      const level = V && V.Fx ? V.Fx.getAnimLevel() : 'full';
-      if (document.hidden || level === 'off') {
-        rafId = null;
-        if (level === 'off') drawStatic();
-        return;
-      }
-
-      const w = window.innerWidth || 800;
-      const h = window.innerHeight || 600;
-      ctx.clearRect(0, 0, w, h);
-
-      const isLight = document.documentElement.getAttribute('data-vault-theme-sync') === 'on' &&
-        ['dzien-bieli', 'dzien-google'].includes(document.documentElement.getAttribute('data-season') || '');
-      const col = isLight ? '15, 23, 42' : '255, 255, 255';
-
-      for (let i = 0; i < stars.length; i++) {
-        const s = stars[i];
-        s.y -= s.vy;
-        if (s.y < -4) {
-          s.y = h + 4;
-          s.x = Math.random() * w;
-        }
-        const twinkle = level === 'full' ? (0.65 + 0.35 * Math.sin(now * 0.0014 + s.phase)) : 0.85;
-        const alpha = s.a * twinkle * (isLight ? 0.16 : 0.85);
-        ctx.fillStyle = `rgba(${col}, ${alpha.toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      rafId = requestAnimationFrame(loop);
-    }
-
-    function restart() {
-      if (rafId !== null) {
-        cancelAnimationFrame(rafId);
-        rafId = null;
-      }
-      buildStars();
-      const level = V && V.Fx ? V.Fx.getAnimLevel() : 'full';
-      if (level === 'off') {
-        drawStatic();
-      } else if (!document.hidden) {
-        rafId = requestAnimationFrame(loop);
-      }
-    }
-
-    window.addEventListener('resize', restart, { passive: true });
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && rafId === null) restart();
-    });
-
-    if (V) {
-      V.on('state:change', ({ reason }) => {
-        if (reason === 'settings' || reason === 'init') restart();
-      });
-      V.on('theme:change', () => {
-        if (V.Fx.getAnimLevel() === 'off') drawStatic();
-      });
-    }
-
-    restart();
-  }
-
-  // =========================================================================
-  // 2. POMOCNIKI FORMATOWANIA I WSPÓLNE KOMPONENTY (EKSPORTOWANE W Vault.UI)
-  // =========================================================================
-  function getCurrencyColor(code) {
-    const c = V.Catalog.CURRENCIES[code];
-    return c ? c.color : '#f3f4f6';
-  }
-
-  function formatCurrencyInline(code, amount) {
-    const col = getCurrencyColor(code);
-    const short = V.t(`currency.${code}.short`);
+  // --- FORMATOWANIE WALUT ---
+  function formatCurrencyInline(currency, amount) {
+    const Cat = V.Catalog;
+    const cDef = Cat && Cat.CURRENCIES[currency];
+    const col = cDef ? cDef.color : '#fbbf24';
+    const short = V.t(`currency.${currency}.short`);
     return `<span style="color:${col};font-variant-numeric:tabular-nums;">${V.formatNumber(amount)} ${V.escapeHtml(short)}</span>`;
   }
 
-  function formatCurrencyMap(map, prefix = '+') {
-    const parts = [];
-    V.Catalog.CURRENCY_ORDER.forEach((code) => {
-      const val = Number(map && map[code]) || 0;
-      if (val > 0) {
-        parts.push(`<span style="color:${getCurrencyColor(code)};">${prefix}${V.formatNumber(val)} ${V.escapeHtml(V.t(`currency.${code}.short`))}</span>`);
-      }
-    });
-    return parts.join(' <span style="color:var(--v-text-muted);">•</span> ');
+  function formatCurrencyMapPlain(map, prefix = '') {
+    if (!map || typeof map !== 'object') return '';
+    return Object.keys(map)
+      .filter((k) => Number(map[k]) > 0)
+      .map((k) => `${prefix}${V.formatNumber(map[k])} ${V.t(`currency.${k}.short`)}`)
+      .join(', ');
   }
 
-  function formatCurrencyMapPlain(map, prefix = '+') {
-    const parts = [];
-    V.Catalog.CURRENCY_ORDER.forEach((code) => {
-      const val = Number(map && map[code]) || 0;
-      if (val > 0) {
-        parts.push(`${prefix}${V.formatNumber(val)} ${V.t(`currency.${code}.short`)}`);
-      }
-    });
-    return parts.join(' • ');
+  function formatCurrencyMapHtml(map, prefix = '') {
+    if (!map || typeof map !== 'object') return '';
+    return Object.keys(map)
+      .filter((k) => Number(map[k]) > 0)
+      .map((k) => {
+        const cDef = V.Catalog.CURRENCIES[k];
+        const col = cDef ? cDef.color : '#fbbf24';
+        return `<span style="color:${col};font-variant-numeric:tabular-nums;">${prefix}${V.formatNumber(map[k])} ${V.escapeHtml(V.t(`currency.${k}.short`))}</span>`;
+      })
+      .join(' ');
   }
 
-  // Uniwersalny generator karty przedmiotu / karty kolekcjonerskiej (używany też w Etapie 3–5)
+  // --- POWIADOMIENIA TOAST ---
+  function ensureToastHost() {
+    if (toastHost && document.body.contains(toastHost)) return toastHost;
+    toastHost = document.createElement('div');
+    toastHost.className = 'v-toast-host';
+    toastHost.setAttribute('aria-live', 'polite');
+    document.body.appendChild(toastHost);
+    return toastHost;
+  }
+
+  function toast(message, type = 'info', durationMs = 3200) {
+    if (!message) return;
+    const host = ensureToastHost();
+    const el = document.createElement('div');
+    el.className = `v-toast ${type === 'ok' ? 'is-ok' : (type === 'warn' ? 'is-warn' : (type === 'error' ? 'is-error' : ''))}`;
+    el.textContent = String(message);
+    host.appendChild(el);
+
+    setTimeout(() => {
+      el.style.opacity = '0';
+      el.style.transform = 'translateY(6px)';
+      el.style.transition = 'opacity 0.2s ease, transform 0.2s ease';
+      setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 220);
+    }, Math.max(1200, Number(durationMs) || 3200));
+  }
+
+  // --- GLOBALNY SYSTEM HOLD-TO-CONFIRM ---
+  function bindHoldToConfirm() {
+    let activeHold = null;
+
+    function cancelHold() {
+      if (!activeHold) return;
+      cancelAnimationFrame(activeHold.raf);
+      activeHold.btn.style.setProperty('--hold-pct', '0%');
+      activeHold = null;
+    }
+
+    document.addEventListener('pointerdown', (e) => {
+      const btn = e.target.closest('.v-hold-btn[data-hold-ms]');
+      if (!btn || btn.disabled) return;
+      if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+
+      const ms = Math.max(350, Number(btn.dataset.holdMs) || 950);
+      const start = performance.now();
+      cancelHold();
+
+      const step = (now) => {
+        if (!activeHold || activeHold.btn !== btn) return;
+        const pct = Math.min(100, ((now - start) / ms) * 100);
+        btn.style.setProperty('--hold-pct', `${pct.toFixed(1)}%`);
+        if (pct >= 100) {
+          const target = btn;
+          cancelHold();
+          if (V && V.Audio) V.Audio.playClick();
+          target.dispatchEvent(new CustomEvent('vault:holdconfirm', { bubbles: true }));
+          return;
+        }
+        activeHold.raf = requestAnimationFrame(step);
+      };
+
+      activeHold = { btn, raf: requestAnimationFrame(step) };
+    });
+
+    ['pointerup', 'pointercancel', 'pointerleave', 'blur'].forEach((ev) => {
+      window.addEventListener(ev, cancelHold, { passive: true });
+    });
+  }
+
+  // --- GLOBALNY SYSTEM POMOCY (? I LONG-PRESS NA WALUTACH) ---
+  function bindHelpAndLongPress() {
+    let pressTimer = null;
+
+    document.addEventListener('click', (e) => {
+      const helpBtn = e.target.closest('[data-help-trigger]');
+      if (helpBtn) {
+        e.stopPropagation();
+        const title = V.t(helpBtn.dataset.helpTitleKey || 'app.title');
+        const body = V.t(helpBtn.dataset.helpKey || '');
+        openSimpleModal(title, `<p class="v-modal-text">${V.escapeHtml(body)}</p>`);
+        return;
+      }
+
+      if (e.target.closest('[data-open-currency-guide]')) {
+        openCurrencyGuideModal();
+      }
+    });
+
+    document.addEventListener('pointerdown', (e) => {
+      const el = e.target.closest('[data-help-key]:not([data-help-trigger])');
+      if (!el) return;
+      clearTimeout(pressTimer);
+      pressTimer = setTimeout(() => {
+        const key = el.dataset.helpKey;
+        const titleKey = el.dataset.helpTitleKey || 'app.title';
+        if (key) {
+          toast(`${V.t(titleKey)}: ${V.t(key)}`, 'info', 4600);
+        }
+      }, 480);
+    });
+
+    ['pointerup', 'pointercancel', 'pointermove'].forEach((ev) => {
+      document.addEventListener(ev, () => { clearTimeout(pressTimer); }, { passive: true });
+    });
+  }
+
+  // --- RENDERER KART NIERUCHOMOŚCI I PRZEDMIOTÓW (RUDY) Z ILUSTRACJAMI SVG ---
   function renderItemCard(item, opts = {}) {
-    const rarity = item.rarity || 'common';
-    const finish = item.finish || 'standard';
+    if (!item) return '';
+    const isCard = item.kind === 'card';
+    const isMega = Boolean(item.isMega || item.rarity === 'mega');
+    const rCol = item.rarityDef ? item.rarityDef.color : '#94a3b8';
+    const artSvg = V.Art ? V.Art.renderItemArt(item, { rarityColor: rCol, finish: item.finish }) : '';
+
     const showActions = Boolean(opts.showActions);
     const showLock = Boolean(opts.showLock);
-    const selectable = Boolean(opts.selectable);
-    const selected = Boolean(opts.selected);
-    const clickableDetail = opts.clickableDetail !== false;
-    const isCard = item.kind === 'card' && item.stats;
+    const clickable = Boolean(opts.clickableDetail && item.uid);
 
-    const floatVal = typeof item.float === 'number' ? item.float : 0.5;
-    const floatPct = Math.min(98, Math.max(2, floatVal * 100)).toFixed(1);
-    const finishTag = finish !== 'standard'
-      ? `<span class="v-tag v-tag-finish-${V.escapeHtml(finish)}">${V.escapeHtml(V.t(`finish.${finish}`))}</span>`
-      : `<span class="v-tag" style="color:${item.rarityDef ? item.rarityDef.color : '#94a3b8'};">${V.escapeHtml(V.t(`rarity.${rarity}`))}</span>`;
+    const kindBadge = isMega
+      ? `<span class="v-tag v-tag-mega">MEGA</span>`
+      : `<span class="v-tag" style="color:${rCol};border-color:${rCol};">${V.escapeHtml(V.t(`rarity.${item.rarity}`))}</span>`;
 
-    const lockBtn = showLock
-      ? `<button type="button" class="v-lock-btn ${item.locked ? 'is-locked' : ''}" data-item-lock="${V.escapeHtml(item.uid)}" title="${V.escapeHtml(V.t(item.locked ? 'action.unlock' : 'action.lock'))}" aria-label="Lock">${item.locked ? '🔒' : '🔓'}</button>`
+    const finishBadge = item.finish && item.finish !== 'standard'
+      ? `<span class="v-tag v-tag-finish-${V.escapeHtml(item.finish)}">${V.escapeHtml(V.t(`finish.${item.finish}`))}</span>`
       : '';
 
-    const statsHtml = isCard
-      ? `<div class="v-card-stats">
-           <span class="v-card-stat">ATK ${item.stats.atk}</span>
-           <span class="v-card-stat">DEF ${item.stats.def}</span>
-           <span class="v-card-stat">LCK ${item.stats.luck}</span>
-         </div>`
-      : '';
+    const subHeaderLeft = isCard
+      ? (item.sector ? V.t(`cardSector.${item.sector}`) : V.t('kind.card'))
+      : (item.stage ? V.t(`stage.${item.stage}`) : V.t('kind.item'));
 
-    const actionsHtml = showActions
-      ? `<div class="v-item-actions">
-           <button type="button" class="v-btn v-btn-secondary v-btn-sm" data-item-sell="${V.escapeHtml(item.uid)}" ${item.locked ? 'disabled' : ''}>${V.escapeHtml(V.t('action.sell'))}</button>
-           <button type="button" class="v-btn v-btn-secondary v-btn-sm" data-item-salvage="${V.escapeHtml(item.uid)}" ${item.locked ? 'disabled' : ''}>+${V.formatNumber(item.salvageValue)} SH</button>
-         </div>`
+    const floatVal = Number.isFinite(Number(item.float)) ? Number(item.float) : 0.5;
+    const qual = item.quality || V.Catalog.getFloatQuality(floatVal);
+    const pinLeft = Math.max(2, Math.min(98, floatVal * 100));
+
+    let specsHtml = '';
+    if (isCard) {
+      const rent = item.cardStats ? item.cardStats.rent : 0;
+      const prestige = item.cardStats ? item.cardStats.prestige : 0;
+      specsHtml = `
+        <div class="v-card-specs">
+          <div class="v-spec-row">
+            <span>${V.escapeHtml(V.t('cardStat.rent'))}</span>
+            <strong style="color:var(--c-mc);">+${V.formatNumber(rent)} MC</strong>
+          </div>
+          <div class="v-spec-row">
+            <span>${V.escapeHtml(V.t('cardStat.prestige'))}</span>
+            <strong style="color:var(--c-cr);">${V.formatNumber(prestige)} ★</strong>
+          </div>
+          <div class="v-spec-row">
+            <span>${V.escapeHtml(V.t('cardStat.condition'))}</span>
+            <strong style="color:${qual.color};">${qual.purityPct.toFixed(1)}%</strong>
+          </div>
+        </div>
+      `;
+    } else {
+      specsHtml = `
+        <div class="v-card-specs">
+          <div class="v-spec-row">
+            <span>${V.escapeHtml(V.t('itemStat.purity'))}</span>
+            <strong style="color:${qual.color};">${qual.purityPct.toFixed(2)}%</strong>
+          </div>
+          <div class="v-spec-row">
+            <span>${V.escapeHtml(V.t('itemStat.contamination'))}</span>
+            <span>${qual.contaminationPct.toFixed(2)}%</span>
+          </div>
+          <div class="v-float-bar" title="Float ${floatVal.toFixed(4)}">
+            <span class="v-float-pin" style="left:${pinLeft.toFixed(1)}%;"></span>
+          </div>
+        </div>
+      `;
+    }
+
+    const actionsHtml = showActions && item.uid
+      ? `
+        <div class="v-card-actions">
+          <button type="button" class="v-card-act-btn" data-item-sell="${V.escapeHtml(item.uid)}" ${item.locked ? 'disabled' : ''}>
+            ${V.escapeHtml(V.t('action.sell'))}
+          </button>
+          <button type="button" class="v-card-act-btn" data-item-salvage="${V.escapeHtml(item.uid)}" ${item.locked ? 'disabled' : ''}>
+            +${V.formatCompact(item.salvageValue)} SH
+          </button>
+        </div>
+      `
       : '';
 
     return `
-      <article class="v-item-card rarity-${V.escapeHtml(rarity)} finish-${V.escapeHtml(finish)} ${selected ? 'is-selected' : ''}"
-        data-tilt
-        ${item.uid ? `data-item-uid="${V.escapeHtml(item.uid)}"` : ''}
-        ${clickableDetail && item.uid ? `data-item-detail="${V.escapeHtml(item.uid)}"` : ''}
-        ${selectable && item.uid ? `data-item-select="${V.escapeHtml(item.uid)}"` : ''}
-        style="${clickableDetail || selectable ? 'cursor:pointer;' : ''}">
-        <div class="v-item-top">
-          ${finishTag}
-          ${lockBtn}
+      <article class="v-item-card ${isCard ? 'is-card' : 'is-ore'} ${isMega ? 'is-mega' : ''} ${clickable ? 'is-clickable' : ''}"
+        style="--r-col:${rCol};"
+        ${clickable ? `data-item-detail="${V.escapeHtml(item.uid)}"` : ''}>
+        <div class="v-card-head">
+          <div class="v-card-badges">${kindBadge}${finishBadge}</div>
+          ${showLock && item.uid ? `
+            <button type="button" class="v-card-lock ${item.locked ? 'is-locked' : ''}" data-item-lock="${V.escapeHtml(item.uid)}"
+              title="${V.escapeHtml(V.t(item.locked ? 'action.unlock' : 'action.lock'))}" aria-label="Lock">
+              ${item.locked ? '🔒' : '🔓'}
+            </button>
+          ` : ''}
         </div>
-        <div class="v-item-art" aria-hidden="true">${V.escapeHtml(item.icon || '◈')}</div>
-        <div class="v-item-name">${V.escapeHtml(item.name || item.itemId)}</div>
-        <div class="v-item-meta">
-          <span>F: ${floatVal.toFixed(4)}</span>
-          <span>#${V.escapeHtml((item.serial || '').slice(-4))}</span>
+
+        <div class="v-card-art">${artSvg}</div>
+
+        <div class="v-card-kind-bar">
+          <span>${V.escapeHtml(subHeaderLeft)}</span>
+          <span style="color:${qual.color};">F: ${floatVal.toFixed(3)}</span>
         </div>
-        <div class="v-float-bar" aria-hidden="true"><span class="v-float-pin" style="left:${floatPct}%;"></span></div>
-        ${statsHtml}
-        <div class="v-item-price">
-          <span>${formatCurrencyInline(item.sellCurrency || 'MC', item.value || 0)}</span>
+
+        <div class="v-card-title" title="${V.escapeHtml(item.name)}">${V.escapeHtml(item.name)}</div>
+
+        ${specsHtml}
+
+        <div class="v-card-price-row">
+          <span>${formatCurrencyInline(item.sellCurrency, item.value)}</span>
+          <span style="font-size:0.7rem;color:var(--v-text-muted);">≈ ${V.formatCompact(item.valueMc)} MC</span>
         </div>
+
         ${actionsHtml}
       </article>
     `;
   }
 
-  // =========================================================================
-  // 3. MODALE (POWITALNY, BLOKADA 2. KARTY, SZCZEGÓŁY / SZANSE)
-  // =========================================================================
-  function syncModalBodyLock() {
-    const anyOpen = Boolean(document.querySelector('.v-modal-backdrop.open'));
-    document.body.classList.toggle('v-modal-open', anyOpen);
-  }
-
-  function openDetailModal(title, bodyHtml, onBind) {
-    const modal = $('detailModal');
-    const titleEl = $('detailModalTitle');
-    const bodyEl = $('detailModalBody');
-    if (!modal || !titleEl || !bodyEl) return;
-
-    titleEl.textContent = String(title || '');
-    bodyEl.innerHTML = bodyHtml || '';
+  // --- MODALE: SZCZEGÓŁY, SZANSE %, PRZEWODNIK WALUT ---
+  function openSimpleModal(title, htmlBody) {
+    const modal = document.getElementById('detailModal');
+    const titleEl = document.getElementById('detailModalTitle');
+    const bodyEl = document.getElementById('detailModalBody');
+    if (!modal || !bodyEl) return;
+    if (titleEl) titleEl.textContent = title || '';
+    bodyEl.innerHTML = htmlBody || '';
     modal.classList.add('open');
-    syncModalBodyLock();
-    V.Audio.playModal(true);
-
-    if (typeof onBind === 'function') {
-      try { onBind(bodyEl); } catch (e) {}
-    }
   }
 
   function closeDetailModal() {
-    const modal = $('detailModal');
-    if (!modal || !modal.classList.contains('open')) return;
-    modal.classList.remove('open');
-    syncModalBodyLock();
-    V.Audio.playModal(false);
+    const modal = document.getElementById('detailModal');
+    if (modal) modal.classList.remove('open');
   }
 
   function openItemDetailModal(uid) {
     const item = V.Inventory.getEnrichedItem(uid);
     if (!item) return;
 
-    const kindLabel = V.t(`ui.itemKind.${item.kind || 'item'}`);
-    const tierLabel = V.t(`ui.floatTier.${item.floatTier || 'standard'}`);
-    const rarityLabel = V.t(`rarity.${item.rarity}`);
-    const finishLabel = V.t(`finish.${item.finish}`);
-    const floatPct = Math.min(98, Math.max(2, (item.float || 0.5) * 100)).toFixed(1);
+    const isCard = item.kind === 'card';
+    const rCol = item.rarityDef ? item.rarityDef.color : '#94a3b8';
+    const qual = item.quality;
+    const artSvg = V.Art ? V.Art.renderItemArt(item, { rarityColor: rCol, finish: item.finish }) : '';
 
-    const statsBlock = item.stats
-      ? `<div class="v-card-stats" style="font-size:0.78rem;">
-           <span class="v-card-stat">ATK ${item.stats.atk}</span>
-           <span class="v-card-stat">DEF ${item.stats.def}</span>
-           <span class="v-card-stat">LCK ${item.stats.luck}</span>
-         </div>`
-      : '';
+    const rows = isCard
+      ? `
+        <div class="v-spec-row"><span>${V.escapeHtml(V.t('cardStat.line'))}</span><strong>${V.escapeHtml(item.lineName)}</strong></div>
+        <div class="v-spec-row"><span>${V.escapeHtml(V.t('cardStat.sector'))}</span><strong>${V.escapeHtml(V.t(`cardSector.${item.sector || 'housing'}`))}</strong></div>
+        <div class="v-spec-row"><span>${V.escapeHtml(V.t('cardStat.rent'))}</span><strong style="color:var(--c-mc);">+${V.formatNumber(item.cardStats ? item.cardStats.rent : 0)} MC</strong></div>
+        <div class="v-spec-row"><span>${V.escapeHtml(V.t('cardStat.prestige'))}</span><strong style="color:var(--c-cr);">${V.formatNumber(item.cardStats ? item.cardStats.prestige : 0)} ★</strong></div>
+        <div class="v-spec-row"><span>${V.escapeHtml(V.t('cardStat.condition'))}</span><strong style="color:${qual.color};">${qual.purityPct.toFixed(2)}% (Float ${item.float.toFixed(4)})</strong></div>
+      `
+      : `
+        <div class="v-spec-row"><span>${V.escapeHtml(V.t('itemStat.line'))}</span><strong>${V.escapeHtml(item.lineName)}</strong></div>
+        <div class="v-spec-row"><span>${V.escapeHtml(V.t('itemStat.stage'))}</span><strong>${V.escapeHtml(V.t(`stage.${item.stage || 'raw'}`))}</strong></div>
+        <div class="v-spec-row"><span>${V.escapeHtml(V.t('itemStat.grade'))}</span><strong style="color:${qual.color};">${V.escapeHtml(V.t(qual.gradeKey))}</strong></div>
+        <div class="v-spec-row"><span>${V.escapeHtml(V.t('itemStat.purity'))}</span><strong style="color:${qual.color};">${qual.purityPct.toFixed(2)}%</strong></div>
+        <div class="v-spec-row"><span>${V.escapeHtml(V.t('itemStat.contamination'))}</span><strong>${qual.contaminationPct.toFixed(2)}%</strong></div>
+        <div class="v-spec-row"><span>${V.escapeHtml(V.t('itemStat.float'))}</span><strong style="font-family:ui-monospace,monospace;">${item.float.toFixed(4)}</strong></div>
+      `;
 
-    const html = `
-      <div class="v-item-card rarity-${V.escapeHtml(item.rarity)} finish-${V.escapeHtml(item.finish)}" style="pointer-events:none;">
-        <div class="v-item-top">
-          <span class="v-tag" style="color:${item.rarityDef.color};">${V.escapeHtml(rarityLabel)}</span>
-          <span class="v-tag v-tag-finish-${V.escapeHtml(item.finish)}">${V.escapeHtml(finishLabel)}</span>
-        </div>
-        <div class="v-item-art" style="height:92px;font-size:2.6rem;">${V.escapeHtml(item.icon)}</div>
-        ${statsBlock}
+    const body = `
+      <div style="width:min(240px,100%);margin:0 auto;border-radius:12px;overflow:hidden;">${artSvg}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
+        <span class="v-tag" style="color:${rCol};border-color:${rCol};">${V.escapeHtml(V.t(`rarity.${item.rarity}`))}</span>
+        <span class="v-tag">${V.escapeHtml(V.t(`finish.${item.finish}`))}</span>
+        <span class="v-tag">${V.escapeHtml(V.t(`kind.${item.kind}`))}</span>
       </div>
-
-      <div class="v-stat-grid">
-        <div class="v-stat-card">
-          <span class="v-stat-label">${V.escapeHtml(V.t('profile.value'))}</span>
-          <span class="v-stat-val">${formatCurrencyInline(item.sellCurrency, item.value)}</span>
+      <p class="v-modal-text" style="text-align:center;">${V.escapeHtml(item.desc)}</p>
+      <div class="v-card-specs" style="padding:11px 12px;font-size:0.8rem;gap:6px;">
+        ${rows}
+        <div class="v-spec-row" style="padding-top:6px;border-top:1px solid var(--v-border);">
+          <span>${V.escapeHtml(V.t('action.sell'))}</span>
+          <strong>${formatCurrencyInline(item.sellCurrency, item.value)} (≈ ${V.formatNumber(item.valueMc)} MC)</strong>
         </div>
-        <div class="v-stat-card">
-          <span class="v-stat-label">${V.escapeHtml(V.t('action.salvage'))}</span>
-          <span class="v-stat-val">${formatCurrencyInline('SH', item.salvageValue)}</span>
-        </div>
-        <div class="v-stat-card">
-          <span class="v-stat-label">${V.escapeHtml(V.t('profile.float'))}</span>
-          <span class="v-stat-val" style="font-size:0.86rem;">${item.float.toFixed(4)} <small style="color:var(--v-text-muted);font-weight:500;">(${V.escapeHtml(tierLabel)})</small></span>
-        </div>
-        <div class="v-stat-card">
-          <span class="v-stat-label">${V.escapeHtml(V.t('profile.serial'))}</span>
-          <span class="v-stat-val" style="font-size:0.84rem;font-family:ui-monospace,monospace;">${V.escapeHtml(item.serial)}</span>
+        <div class="v-spec-row">
+          <span>${V.escapeHtml(V.t('action.salvage'))}</span>
+          <strong style="color:var(--c-sh);">+${V.formatNumber(item.salvageValue)} SH</strong>
         </div>
       </div>
-
-      <div class="v-float-bar"><span class="v-float-pin" style="left:${floatPct}%;"></span></div>
-      <div style="font-size:0.75rem;color:var(--v-text-muted);display:flex;justify-content:space-between;">
-        <span>${V.escapeHtml(kindLabel)}</span>
-        <span>${item.locked ? '🔒 ' + V.escapeHtml(V.t('profile.lockedNote')) : ''}</span>
-      </div>
-
-      <div class="v-btn-row" style="justify-content:flex-end;">
-        <button type="button" class="v-btn v-btn-secondary v-btn-sm" id="btnModalLockItem">${item.locked ? '🔓 ' + V.escapeHtml(V.t('action.unlock')) : '🔒 ' + V.escapeHtml(V.t('action.lock'))}</button>
-        <button type="button" class="v-btn v-btn-secondary v-btn-sm" id="btnModalSalvageItem" ${item.locked ? 'disabled' : ''}>${V.escapeHtml(V.t('action.salvage'))} (+${V.formatNumber(item.salvageValue)} SH)</button>
-        <button type="button" class="v-btn v-btn-primary v-btn-sm" id="btnModalSellItem" ${item.locked ? 'disabled' : ''}>${V.escapeHtml(V.t('action.sell'))} (+${V.formatNumber(item.value)} ${V.escapeHtml(V.t(`currency.${item.sellCurrency}.short`))})</button>
+      <div class="v-btn-row" style="justify-content:center;">
+        <button type="button" class="v-btn v-btn-secondary v-btn-sm" id="modalLockBtn">
+          ${item.locked ? '🔓 ' + V.escapeHtml(V.t('action.unlock')) : '🔒 ' + V.escapeHtml(V.t('action.lock'))}
+        </button>
+        <button type="button" class="v-btn v-btn-ok v-btn-sm" id="modalSellBtn" ${item.locked ? 'disabled' : ''}>
+          ${V.escapeHtml(V.t('action.sell'))} (${V.formatNumber(item.value)} ${V.escapeHtml(V.t(`currency.${item.sellCurrency}.short`))})
+        </button>
+        <button type="button" class="v-btn v-btn-secondary v-btn-sm" id="modalSalvageBtn" ${item.locked ? 'disabled' : ''}>
+          ${V.escapeHtml(V.t('action.salvage'))} (+${V.formatNumber(item.salvageValue)} SH)
+        </button>
       </div>
     `;
 
-    openDetailModal(item.name, html, (body) => {
-      body.querySelector('#btnModalLockItem').addEventListener('click', () => {
-        const res = V.Inventory.toggleLock(item.uid);
+    openSimpleModal(item.name, body);
+
+    const lockBtn = document.getElementById('modalLockBtn');
+    const sellBtn = document.getElementById('modalSellBtn');
+    const salvBtn = document.getElementById('modalSalvageBtn');
+
+    if (lockBtn) {
+      lockBtn.onclick = () => {
+        const res = V.Inventory.toggleLock(uid);
         if (res.ok) {
           V.Audio.playLock(res.locked);
-          openItemDetailModal(item.uid);
+          openItemDetailModal(uid);
         }
-      });
-
-      body.querySelector('#btnModalSellItem').addEventListener('click', () => {
-        const res = V.Inventory.sellItem(item.uid);
+      };
+    }
+    if (sellBtn) {
+      sellBtn.onclick = () => {
+        const res = V.Inventory.sellItem(uid);
         if (res.ok) {
           V.Audio.playSell();
-          V.toast(V.t('profile.sold', { amount: formatCurrencyMapPlain(res.received, ''), currency: '' }).replace(/\s+\.$/, '.'), 'ok');
+          toast(V.t('profile.sold', { amount: formatCurrencyMapPlain(res.received), currency: '' }).replace(/\s+\.$/, '.'), 'ok');
           closeDetailModal();
         } else {
-          V.toast(V.errorMessage(res.errorCode, res), 'error');
+          toast(V.errorMessage(res.errorCode, res), 'error');
         }
-      });
-
-      body.querySelector('#btnModalSalvageItem').addEventListener('click', () => {
-        const res = V.Inventory.salvageItem(item.uid);
+      };
+    }
+    if (salvBtn) {
+      salvBtn.onclick = () => {
+        const res = V.Inventory.salvageItem(uid);
         if (res.ok) {
           V.Audio.playSalvage();
-          V.toast(V.t('profile.salvaged', { amount: V.formatNumber(res.shards) }), 'ok');
+          toast(V.t('profile.salvaged', { amount: V.formatNumber(res.shards) }), 'ok');
           closeDetailModal();
         } else {
-          V.toast(V.errorMessage(res.errorCode, res), 'error');
+          toast(V.errorMessage(res.errorCode, res), 'error');
         }
-      });
-    });
+      };
+    }
   }
 
-  // Podgląd szans % dla dowolnej skrzynki, paczki kart lub zdrapki (gotowe dla Etapu 3)
   function openOddsModal(type, id) {
     const odds = V.getContainerOdds(type, id);
-    if (!odds.length) return;
-
-    let def = null;
-    if (type === 'case') def = V.Catalog.getCase(id);
-    else if (type === 'pack') def = V.Catalog.getPack(id);
-    else if (type === 'scratch') def = V.Catalog.getScratch(id);
-
-    const title = def ? `${V.pick(def.name)} — ${V.t('ui.oddsTitle')}` : V.t('ui.oddsTitle');
+    let containerName = '';
+    if (type === 'case') containerName = V.pick(V.Catalog.getCase(id)?.name);
+    else if (type === 'pack') containerName = V.pick(V.Catalog.getPack(id)?.name);
+    else if (type === 'scratch') containerName = V.pick(V.Catalog.getScratch(id)?.name);
 
     const rowsHtml = odds.map((o) => {
-      if (type === 'scratch') {
-        const rDef = V.Catalog.RARITIES[o.tier];
-        const col = rDef ? rDef.color : 'var(--v-text-muted)';
-        return `
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid var(--v-border);border-left:3px solid ${col};">
-            <span style="font-size:0.84rem;font-weight:600;color:${o.amount > 0 ? 'var(--v-text)' : 'var(--v-text-muted)'};">${V.escapeHtml(o.label)}</span>
-            <strong style="font-size:0.82rem;font-variant-numeric:tabular-nums;color:${col};">${o.percent.toFixed(2)}%</strong>
-          </div>
-        `;
-      }
-
-      const col = o.rarityDef ? o.rarityDef.color : '#94a3b8';
+      const col = o.rarityDef ? o.rarityDef.color : (V.Catalog.RARITIES[o.tier]?.color || '#94a3b8');
+      const label = o.name || o.label || '';
+      const sub = o.item
+        ? `${V.t(`rarity.${o.rarity}`)} • ${V.formatNumber(o.baseValue)} ${V.t(`currency.${o.sellCurrency}.short`)}`
+        : (o.amount > 0 ? V.t(`rarity.${o.tier}`) : '');
       return `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid var(--v-border);border-left:3px solid ${col};">
-          <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-            <span style="color:${col};font-size:1.05rem;">${V.escapeHtml(o.icon)}</span>
-            <div style="min-width:0;">
-              <div style="font-size:0.84rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${V.escapeHtml(o.name)}</div>
-              <div style="font-size:0.72rem;color:var(--v-text-muted);">${V.escapeHtml(V.t(`rarity.${o.rarity}`))} • ${V.escapeHtml(V.t('ui.oddsBaseVal'))}: ${formatCurrencyInline(o.sellCurrency, o.baseValue)}</div>
-            </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:9px;background:rgba(7,10,16,0.82);border:1px solid var(--v-border);border-left:3px solid ${col};">
+          <div style="min-width:0;">
+            <div style="font-size:0.83rem;font-weight:700;color:var(--v-text);">${V.escapeHtml(label)}</div>
+            ${sub ? `<div style="font-size:0.7rem;color:var(--v-text-muted);">${V.escapeHtml(sub)}</div>` : ''}
           </div>
-          <strong style="font-size:0.82rem;font-variant-numeric:tabular-nums;color:${col};flex-shrink:0;">${o.percent.toFixed(2)}%</strong>
+          <strong style="font-size:0.86rem;color:${col};font-variant-numeric:tabular-nums;flex-shrink:0;">${o.percent.toFixed(2)}%</strong>
         </div>
       `;
     }).join('');
 
-    openDetailModal(title, `<div style="display:flex;flex-direction:column;gap:6px;">${rowsHtml}</div>`);
+    openSimpleModal(`${V.t('action.odds')} % — ${containerName}`, rowsHtml);
   }
 
-  function showWelcomeIfNeeded() {
+  function openCurrencyGuideModal() {
+    const codes = ['MC', 'SH', 'CR', 'NV', 'ST'];
+    const cards = codes.map((code) => {
+      const cDef = V.Catalog.CURRENCIES[code];
+      const bal = V.Economy.getBalance(code);
+      return `
+        <div class="v-guide-card" style="--cur-col:${cDef.color};">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <strong style="color:${cDef.color};font-size:0.94rem;">${V.escapeHtml(V.t(`currency.${code}.name`))} (${code})</strong>
+            <span class="v-tag" style="color:${cDef.color};border-color:${cDef.color};">${V.formatNumber(bal)} ${code}</span>
+          </div>
+          <div style="font-size:0.78rem;color:var(--v-text-secondary);line-height:1.48;">
+            <strong style="color:var(--v-text);">${V.escapeHtml(V.t('currencyGuide.earnLabel'))}:</strong>
+            ${V.escapeHtml(V.t(`currencyGuide.${code}.earn`))}
+          </div>
+          <div style="font-size:0.78rem;color:var(--v-text-secondary);line-height:1.48;">
+            <strong style="color:var(--v-text);">${V.escapeHtml(V.t('currencyGuide.useLabel'))}:</strong>
+            ${V.escapeHtml(V.t(`currencyGuide.${code}.use`))}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    openSimpleModal(
+      V.t('currencyGuide.title'),
+      `<p class="v-modal-text">${V.escapeHtml(V.t('currencyGuide.intro'))}</p>${cards}`
+    );
+  }
+
+  // --- HUD I NAWIGACJA ---
+  function injectHudCurrencyGuideButton() {
+    const bar = document.getElementById('hudWallets');
+    if (!bar || bar.querySelector('[data-open-currency-guide]')) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'v-cur-guide-pill';
+    btn.setAttribute('data-open-currency-guide', '1');
+    btn.setAttribute('title', V.t('currencyGuide.title'));
+    btn.setAttribute('aria-label', V.t('currencyGuide.title'));
+    btn.textContent = '?';
+    bar.appendChild(btn);
+  }
+
+  function renderHud() {
     const s = V.State.getState();
-    const modal = $('welcomeModal');
-    if (!modal || !s) return;
-    if (!s.welcomeAccepted) {
-      modal.classList.add('open');
-      syncModalBodyLock();
-    }
-  }
+    if (!s) return;
 
-  function syncMultiTabModal(locked) {
-    const modal = $('multiTabModal');
-    if (!modal) return;
-    modal.classList.toggle('open', Boolean(locked));
-    syncModalBodyLock();
-  }
+    const lvlEl = document.getElementById('hudLevel');
+    const xpFill = document.getElementById('hudXpFill');
+    const reqXp = V.Economy.xpRequiredForLevel(s.level);
+    const xpPct = Math.min(100, Math.round((s.xp / reqXp) * 100));
 
-  // =========================================================================
-  // 4. HUD, POZIOM / XP, WALUTY I MOTYW SEZONOWY
-  // =========================================================================
-  function renderHud(options = {}) {
-    const animate = options.animate !== false;
+    if (lvlEl) lvlEl.textContent = V.t('app.lvlShort', { lvl: s.level });
+    if (xpFill) xpFill.style.width = `${xpPct}%`;
+
     const balances = V.Economy.getAllBalances();
-    const prog = V.Economy.getLevelProgress();
-    const s = V.State.getState();
-    const rewards = V.Economy.getRewardsSummary();
+    const seasonOn = V.Economy.isSeasonalEventActive();
 
-    // Poziom i pasek XP
-    const lvlEl = $('hudLevel');
-    const xpFill = $('hudXpFill');
-    if (lvlEl) lvlEl.textContent = `${V.t('app.lvlShort')} ${prog.level}`;
-    if (xpFill) xpFill.style.width = `${prog.percent}%`;
-
-    // 5 walut z płynnym licznikiem
-    const showSt = balances.ST > 0 || V.Economy.isSeasonalEventActive();
-    V.Catalog.CURRENCY_ORDER.forEach((code) => {
-      const valEl = $(`hudBal${code}`);
-      const pill = document.querySelector(`.v-cur-pill[data-currency="${code}"]`);
-      if (pill && code === 'ST') {
-        pill.classList.toggle('is-hidden', !showSt);
+    ['MC', 'SH', 'CR', 'NV', 'ST'].forEach((code) => {
+      const valEl = document.getElementById(`hudBal${code}`);
+      if (valEl) valEl.textContent = V.formatCompact(balances[code] || 0);
+      if (code === 'ST') {
+        const pill = document.querySelector('.v-cur-pill[data-currency="ST"]');
+        if (pill) pill.classList.toggle('is-hidden', !seasonOn && (balances.ST || 0) <= 0);
       }
-      if (!valEl) return;
-
-      const prev = uiState.prevBalances[code];
-      const next = balances[code];
-      if (animate && prev !== next) {
-        V.Fx.animateNumber(valEl, prev, next, { compact: next >= 100000, sound: Math.abs(next - prev) >= 10 });
-      } else {
-        valEl.textContent = next >= 100000 ? V.formatCompact(next) : V.formatNumber(next);
-      }
-      uiState.prevBalances[code] = next;
     });
 
-    // Wskaźnik gotowego bonusu w HUD, Sidebarze i dolnym pasku
-    const bonusBtn = $('btnHudBonus');
-    const bonusText = $('hudBonusText');
-    const navBankPill = $('navBankPill');
-    const bnavBankBtn = $('bnavBankBtn');
+    const invPill = document.getElementById('navInvPill');
+    if (invPill) invPill.textContent = String((s.inventory || []).length);
 
-    if (bonusBtn) bonusBtn.classList.toggle('has-alert', rewards.anyReady);
-    if (bonusText) bonusText.textContent = rewards.anyReady ? V.t('ui.hudBonusReady') : V.t('nav.bank');
-    if (navBankPill) {
-      navBankPill.style.display = rewards.anyReady ? 'inline-flex' : 'none';
-      navBankPill.classList.toggle('is-ok', rewards.anyReady);
-    }
-    if (bnavBankBtn) bnavBankBtn.classList.toggle('has-alert', rewards.anyReady);
+    // Sezon w sidebarze
+    const season = V.Economy.getSeasonalEventInfo();
+    const chip = document.getElementById('sidebarSeasonChip');
+    const chipName = document.getElementById('sidebarSeasonName');
+    if (chip) chip.classList.toggle('is-active', Boolean(season.active));
+    if (chipName && season.active) chipName.textContent = V.pick(season.name);
 
-    // Licznik przedmiotów w ekwipunku na sidebarze
-    const navInvPill = $('navInvPill');
-    if (navInvPill && s) {
-      navInvPill.textContent = V.formatCompact(s.inventory.length);
-    }
-
-    renderSeasonBadge();
+    // Kropki powiadomień o gotowych bonusach
+    const bonus = V.Economy.getBonusStatus();
+    const hudBonusBtn = document.getElementById('btnHudBonus');
+    const bnavBank = document.getElementById('bnavBankBtn');
+    const navBankPill = document.getElementById('navBankPill');
+    if (hudBonusBtn) hudBonusBtn.classList.toggle('has-alert', Boolean(bonus.anyReady));
+    if (bnavBank) bnavBank.classList.toggle('has-alert', Boolean(bonus.anyReady));
+    if (navBankPill) navBankPill.style.display = bonus.anyReady ? 'inline-flex' : 'none';
   }
 
-  function renderSeasonBadge() {
-    const chip = $('sidebarSeasonChip');
-    const nameEl = $('sidebarSeasonName');
-    if (!chip || !nameEl) return;
-
-    const info = V.getThemeInfo();
-    if (info.synced && info.profile) {
-      nameEl.textContent = V.pick(info.profile.name);
-      chip.classList.add('show');
-    } else {
-      chip.classList.remove('show');
-    }
-  }
-
-  // =========================================================================
-  // 5. NAWIGACJA I HUBY MODUŁÓW (SKLEP + GRY)
-  // =========================================================================
-  function switchView(viewId, subTab) {
-    const target = VALID_VIEWS.includes(viewId) ? viewId : 'shop';
-    const prevView = uiState.view;
-
-    if (prevView !== target) {
-      // Odpinamy aktywną grę przy wyjściu ze Sklepu lub Gier
-      if (prevView === 'shop' && uiState.activeModule.shop) closeGame('shop', true);
-      if (prevView === 'games' && uiState.activeModule.games) closeGame('games', true);
-      V.Audio.playTab();
-    }
-
-    uiState.view = target;
+  function switchView(viewName) {
+    if (!viewName) return;
+    currentView = viewName;
 
     document.querySelectorAll('.v-view').forEach((sec) => {
-      sec.classList.toggle('active', sec.id === `view-${target}`);
+      sec.classList.toggle('active', sec.id === `view-${viewName}`);
     });
-
     document.querySelectorAll('.v-nav-btn[data-view], .v-bnav-btn[data-view]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.view === target);
+      btn.classList.toggle('active', btn.dataset.view === viewName);
     });
 
-    if (target === 'profile' && subTab) {
-      switchProfileTab(subTab, true);
-    }
-
-    renderActiveView();
-    if (window.innerWidth <= 840) {
-      window.scrollTo({ top: 0, behavior: V.Fx.getAnimLevel() === 'off' ? 'auto' : 'smooth' });
-    }
+    if (viewName === 'shop') renderHub('shop');
+    else if (viewName === 'games') renderHub('games');
+    else if (viewName === 'forge') renderForge();
+    else if (viewName === 'bank') renderBank();
+    else if (viewName === 'profile') renderProfile();
+    else if (viewName === 'settings') renderSettings();
   }
 
+  // --- HUBY MODUŁÓW (SKLEP I GRY) ---
   function renderHub(category) {
-    const grid = $(category === 'shop' ? 'shopHubGrid' : 'gamesHubGrid');
-    const mount = $(category === 'shop' ? 'shopGameMount' : 'gamesGameMount');
-    const bar = $(category === 'shop' ? 'shopModuleBar' : 'gamesModuleBar');
-    if (!grid || !mount || !bar) return;
+    const grid = document.getElementById(`${category}HubGrid`);
+    const mountEl = document.getElementById(`${category}GameMount`);
+    const barEl = document.getElementById(`${category}ModuleBar`);
+    if (!grid || !mountEl) return;
 
-    const activeId = uiState.activeModule[category];
-    if (activeId) {
+    if (activeModule[category]) {
       grid.style.display = 'none';
-      mount.style.display = 'flex';
-      bar.style.display = 'flex';
+      mountEl.style.display = 'flex';
+      if (barEl) barEl.style.display = 'flex';
       return;
     }
 
     grid.style.display = 'grid';
-    mount.style.display = 'none';
-    bar.style.display = 'none';
+    mountEl.style.display = 'none';
+    if (barEl) barEl.style.display = 'none';
 
-    const registered = V.getGames(category);
-    const regMap = new Map();
-    registered.forEach((g) => regMap.set(g.id, g));
-
-    const planned = PLANNED_MODULES[category] || [];
-    const merged = [];
-    const seen = new Set();
-
-    // Najpierw zaplanowane w ustalonej kolejności (aktywne jeśli zarejestrowane)
-    planned.forEach((p) => {
-      seen.add(p.id);
-      const reg = regMap.get(p.id);
-      merged.push(reg ? { ...p, ...reg, ready: true } : { ...p, ready: false });
-    });
-
-    // Dodatkowe przyszłe moduły spoza listy startowej
-    registered.forEach((g) => {
-      if (!seen.has(g.id)) {
-        merged.push({ ...g, ready: true });
-      }
-    });
-
+    const modules = V.getGames(category);
     const activeSess = V.getActiveSession();
+    const rescueSt = V.Economy.getRescueStatus();
 
-    grid.innerHTML = merged.map((mod) => {
-      const hasSession = activeSess && activeSess.game === mod.id;
-      const badgeHtml = mod.ready
-        ? (hasSession
-            ? `<span class="v-tag" style="color:var(--v-warn);border-color:rgba(251,191,36,0.45);background:rgba(251,191,36,0.12);">${V.escapeHtml(V.t('ui.hubActiveSession'))}</span>`
-            : `<span class="v-tag" style="color:var(--v-ok);border-color:rgba(52,211,153,0.38);background:rgba(52,211,153,0.1);">${V.escapeHtml(V.t('ui.hubOpenModule'))}</span>`)
-        : `<span class="v-tag">${V.escapeHtml(V.t('ui.hubStage', { stage: mod.stage || 3 }))}</span>`;
+    grid.innerHTML = modules.map((mod) => {
+      const hasSess = Boolean(activeSess && activeSess.game === mod.id);
+      const isRescueHighlight = mod.id === 'rescue' && rescueSt.eligible;
 
-      const title = V.t(mod.titleKey || `games.${mod.id}`);
-      const desc = mod.descKey ? V.t(mod.descKey) : '';
+      let badge = '';
+      if (hasSess) {
+        badge = `<span class="v-tag" style="color:var(--v-warn);border-color:rgba(251,191,36,0.5);background:rgba(251,191,36,0.12);">${V.escapeHtml(V.t('ui.hubActiveSession'))}</span>`;
+      } else if (isRescueHighlight) {
+        badge = `<span class="v-tag" style="color:var(--v-ok);border-color:rgba(52,211,153,0.55);background:rgba(52,211,153,0.15);">${V.escapeHtml(V.t('ui.rescueNeeded'))}</span>`;
+      } else if (mod.id === 'fusion') {
+        const readyCount = V.Inventory.getAllFusionsStatus().filter((f) => f.canFuse).length;
+        if (readyCount > 0) {
+          badge = `<span class="v-tag v-tag-mega">${readyCount} READY</span>`;
+        }
+      }
 
       return `
-        <button type="button" class="v-module-card"
-          data-open-module="${V.escapeHtml(mod.id)}"
-          data-module-cat="${V.escapeHtml(category)}"
-          ${mod.ready ? '' : 'disabled style="opacity:0.62;cursor:default;"'}>
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;">
-            <span class="v-module-icon" aria-hidden="true">${V.escapeHtml(mod.icon || '◈')}</span>
-            ${badgeHtml}
+        <button type="button" class="v-hub-card ${isRescueHighlight ? 'is-highlight' : ''}" data-open-module="${V.escapeHtml(mod.id)}">
+          <div class="v-hub-top">
+            <span class="v-hub-icon" aria-hidden="true">${V.escapeHtml(mod.icon || '◈')}</span>
+            ${badge}
           </div>
-          <div class="v-module-title">${V.escapeHtml(title)}</div>
-          <div class="v-module-sub">${V.escapeHtml(desc)}</div>
+          <div class="v-hub-title">${V.escapeHtml(V.t(mod.titleKey))}</div>
+          <div class="v-hub-desc">${V.escapeHtml(V.t(mod.descKey))}</div>
         </button>
       `;
     }).join('');
   }
 
-  function openGame(category, gameId) {
-    const mount = $(category === 'shop' ? 'shopGameMount' : 'gamesGameMount');
-    if (!mount || !V.getGame(gameId)) return false;
+  function openModule(gameId) {
+    const mod = V.getGame(gameId);
+    if (!mod) return;
 
-    uiState.activeModule[category] = gameId;
-    renderHub(category);
-    const ok = V.mountGame(gameId, mount);
-    if (!ok) {
-      uiState.activeModule[category] = null;
-      renderHub(category);
-      return false;
+    const cat = mod.category === 'shop' ? 'shop' : 'games';
+    if (currentView !== cat) switchView(cat);
+
+    if (activeModule[cat] && activeModule[cat].id !== mod.id) {
+      closeModule(cat);
     }
-    V.Audio.playClick();
-    return true;
+
+    const mountEl = document.getElementById(`${cat}GameMount`);
+    const grid = document.getElementById(`${cat}HubGrid`);
+    const barEl = document.getElementById(`${cat}ModuleBar`);
+    if (!mountEl) return;
+
+    if (activeModule[cat] && activeModule[cat].id === mod.id) return;
+
+    activeModule[cat] = mod;
+    if (grid) grid.style.display = 'none';
+    if (barEl) barEl.style.display = 'flex';
+    mountEl.style.display = 'flex';
+    mountEl.innerHTML = '';
+
+    V.Audio.playTab();
+    if (typeof mod.mount === 'function') {
+      mod.mount(mountEl, V);
+    }
   }
 
-  function closeGame(category, silent = false) {
-    if (!uiState.activeModule[category]) return;
-    V.unmountActiveGame();
-    uiState.activeModule[category] = null;
-    const mount = $(category === 'shop' ? 'shopGameMount' : 'gamesGameMount');
-    if (mount) mount.innerHTML = '';
+  function closeModule(category) {
+    const mod = activeModule[category];
+    if (mod && typeof mod.unmount === 'function') {
+      try { mod.unmount(); } catch (e) {}
+    }
+    activeModule[category] = null;
+    const mountEl = document.getElementById(`${category}GameMount`);
+    if (mountEl) {
+      mountEl.innerHTML = '';
+      mountEl.style.display = 'none';
+    }
     renderHub(category);
-    if (!silent) V.Audio.playClick();
   }
 
-  // =========================================================================
-  // 6. KUŹNIA WALUT (TRANSMUTACJA + KANTOR 100%)
-  // =========================================================================
+  // --- KUŹNIA WALUT ---
   function renderForge() {
-    const grid = $('forgeRecipesGrid');
+    const grid = document.getElementById('forgeRecipesGrid');
     if (!grid) return;
 
-    const recipes = V.Economy.getForgeRecipes();
-    const isTransmute = uiState.forgeTab === 'transmute';
-    const mult = uiState.forgeMult;
+    const s = V.State.getState();
+    const lvl = s ? (s.level || 1) : 1;
+    const recipes = V.Catalog.FORGE_RECIPES.filter((r) => r.mode === forgeTab);
 
-    document.querySelectorAll('[data-forge-tab]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.forgeTab === uiState.forgeTab);
-    });
-    document.querySelectorAll('[data-forge-mult]').forEach((btn) => {
-      btn.classList.toggle('active', Number(btn.dataset.forgeMult) === mult);
-    });
+    grid.innerHTML = recipes.map((r) => {
+      const totalCost = {};
+      const totalReward = {};
+      Object.keys(r.cost).forEach((k) => { totalCost[k] = r.cost[k] * forgeMult; });
+      Object.keys(r.reward).forEach((k) => { totalReward[k] = r.reward[k] * forgeMult; });
 
-    if (isTransmute) {
-      grid.innerHTML = recipes.transmute.map((rec) => {
-        const useStab = Boolean(uiState.forgeStabilizers[rec.id]);
-        const prev = V.Economy.previewTransmute(rec.id, { multiplier: mult, useStabilizer: useStab });
-        if (!prev) return '';
+      const levelLocked = lvl < (r.minLevel || 1);
+      const affordable = !levelLocked && V.Economy.canAfford(totalCost) && !V.State.isTabLocked();
+      const requireHold = affordable && forgeMult >= 5;
 
-        const bal = V.Economy.getBalance(prev.fromCurrency);
-        // Akcje drogie (>40% obecnego salda tej waluty lub mnożnik >= 5) wymagają przytrzymania (Hold-to-Confirm)
-        const requireHold = prev.affordable && (mult >= 5 || (bal > 0 && prev.fromAmount >= bal * 0.4));
-        const btnLabel = requireHold
-          ? `${V.t('forge.btnTransmute')} — ${V.t('ui.forgeHoldLabel', { mult })}`
-          : V.t('forge.btnTransmute');
-
-        return `
-          <div class="v-forge-card">
-            <div class="v-forge-flow">
-              <span>${formatCurrencyInline(prev.fromCurrency, prev.fromAmount)}</span>
-              <span class="v-forge-arrow">→</span>
-              <span>${formatCurrencyInline(prev.toCurrency, prev.toAmount)}</span>
-            </div>
-
-            <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.82rem;">
-              <span style="color:var(--v-text-secondary);">${V.escapeHtml(V.t('forge.chance'))}</span>
-              <strong style="color:${prev.chancePct >= 60 ? 'var(--v-ok)' : 'var(--v-warn)'};font-variant-numeric:tabular-nums;">${prev.chancePct}%</strong>
-            </div>
-            <div class="v-chance-bar"><div class="v-chance-fill" style="width:${prev.chancePct}%;"></div></div>
-
-            <label class="v-toggle-row" style="padding:9px 11px;">
-              <span style="font-size:0.78rem;color:var(--v-text-secondary);">${V.escapeHtml(V.t('ui.forgeUseStab', { bonus: prev.stabilizerBonusPct, cost: V.formatNumber(rec.stabilizerCostSh * mult) }))}</span>
-              <span class="v-switch">
-                <input type="checkbox" data-forge-stab="${V.escapeHtml(rec.id)}" ${useStab ? 'checked' : ''} />
-                <span class="v-slider"></span>
-              </span>
-            </label>
-
-            <div style="font-size:0.74rem;color:var(--v-text-muted);">${V.escapeHtml(V.t('forge.failReturn', { amount: V.formatNumber(prev.failShards) }))}</div>
-
-            <button type="button"
-              class="v-btn v-btn-accent ${requireHold ? 'v-hold-btn' : ''}"
-              data-forge-exec="transmute"
-              data-recipe-id="${V.escapeHtml(rec.id)}"
-              ${requireHold ? 'data-hold-ms="950"' : ''}
-              ${prev.affordable ? '' : 'disabled'}>
-              <span>${V.escapeHtml(btnLabel)}</span>
-            </button>
+      return `
+        <div class="v-forge-card">
+          <div class="v-box-head">
+            <strong style="font-size:0.94rem;">${V.escapeHtml(V.pick(r.name))}</strong>
+            ${levelLocked
+              ? `<span class="v-tag" style="color:var(--v-danger);border-color:rgba(248,113,113,0.45);">${V.escapeHtml(V.t('app.lvlShort', { lvl: r.minLevel }))}</span>`
+              : `<span class="v-tag" style="color:${r.chancePct >= 100 ? 'var(--v-ok)' : 'var(--v-warn)'};">${r.chancePct}%</span>`
+            }
           </div>
-        `;
-      }).join('');
-    } else {
-      grid.innerHTML = recipes.exchange.map((rec) => {
-        const prev = V.Economy.previewExchange(rec.id, { multiplier: mult });
-        if (!prev) return '';
 
-        const bal = V.Economy.getBalance(prev.fromCurrency);
-        const requireHold = prev.affordable && (mult >= 10 || (bal > 0 && prev.fromAmount >= bal * 0.5));
-
-        return `
-          <div class="v-forge-card">
-            <div class="v-forge-flow">
-              <span>${formatCurrencyInline(prev.fromCurrency, prev.fromAmount)}</span>
-              <span class="v-forge-arrow">→</span>
-              <span>${formatCurrencyInline(prev.toCurrency, prev.toAmount)}</span>
-            </div>
-
-            <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.82rem;">
-              <span style="color:var(--v-text-secondary);">${V.escapeHtml(V.t('forge.chance'))}</span>
-              <strong style="color:var(--v-ok);">100%</strong>
-            </div>
-            <div class="v-chance-bar"><div class="v-chance-fill" style="width:100%;"></div></div>
-
-            <button type="button"
-              class="v-btn v-btn-primary ${requireHold ? 'v-hold-btn' : ''}"
-              data-forge-exec="exchange"
-              data-recipe-id="${V.escapeHtml(rec.id)}"
-              ${requireHold ? 'data-hold-ms="850"' : ''}
-              ${prev.affordable ? '' : 'disabled'}>
-              <span>${V.escapeHtml(V.t('forge.btnExchange'))}${requireHold ? ` (${mult}×)` : ''}</span>
-            </button>
+          <div class="v-forge-flow">
+            <span>${formatCurrencyMapHtml(totalCost)}</span>
+            <span style="color:var(--v-text-muted);">→</span>
+            <span>${formatCurrencyMapHtml(totalReward, '+')}</span>
           </div>
-        `;
-      }).join('');
-    }
+
+          ${r.mode === 'transmute' ? `
+            <div style="font-size:0.75rem;color:var(--v-text-muted);">
+              ${V.escapeHtml(V.t('forge.chance', { pct: r.chancePct }))} • ${V.escapeHtml(V.t('forge.failReturn', { sh: V.formatNumber(r.failShards) }))}
+            </div>
+          ` : ''}
+
+          <button type="button"
+            class="v-btn ${r.mode === 'exchange' ? 'v-btn-ok' : 'v-btn-accent'} ${requireHold ? 'v-hold-btn' : ''}"
+            data-forge-exec="${V.escapeHtml(r.id)}"
+            ${requireHold ? 'data-hold-ms="800"' : ''}
+            ${affordable ? '' : 'disabled'}>
+            <span>${V.escapeHtml(V.t(requireHold ? 'forge.btnHold' : 'forge.btnCraft', { mult: forgeMult }))}</span>
+          </button>
+        </div>
+      `;
+    }).join('');
   }
 
-  function handleForgeAction(btn) {
-    const mode = btn.dataset.forgeExec;
-    const recipeId = btn.dataset.recipeId;
-    if (!mode || !recipeId) return;
-
-    if (mode === 'transmute') {
-      const useStabilizer = Boolean(uiState.forgeStabilizers[recipeId]);
-      const res = V.Economy.transmute(recipeId, { multiplier: uiState.forgeMult, useStabilizer });
-      if (!res.ok) {
-        V.toast(V.errorMessage(res.errorCode, res), 'error');
-        return;
-      }
-      V.Audio.playForgeResult(res.won);
-      if (res.won) {
-        V.Fx.burst({ origin: btn, count: 44, colors: [getCurrencyColor(res.toCurrency), '#ffffff', '#fbbf24'], shape: 'diamond' });
-        V.toast(V.t('forge.success', { amount: V.formatNumber(res.toAmount), currency: V.t(`currency.${res.toCurrency}.short`) }), 'ok');
-      } else {
-        V.Fx.shake(btn.closest('.v-forge-card'), 'light');
-        V.toast(V.t('forge.fail', { shards: V.formatNumber(res.shardsRecovered) }), 'warn');
-      }
-      renderForge();
+  function handleForgeExecute(recipeId) {
+    const res = V.Economy.executeForge(recipeId, forgeMult);
+    if (!res.ok) {
+      toast(V.errorMessage(res.errorCode, res), 'error');
       return;
     }
 
-    if (mode === 'exchange') {
-      const res = V.Economy.exchange(recipeId, { multiplier: uiState.forgeMult });
-      if (!res.ok) {
-        V.toast(V.errorMessage(res.errorCode, res), 'error');
-        return;
-      }
-      V.Audio.playCoin();
-      V.Fx.burst({ origin: btn, count: 22, colors: [getCurrencyColor(res.toCurrency), '#ffffff'], shape: 'spark' });
-      V.toast(V.t('forge.exchanged', { amount: V.formatNumber(res.toAmount), currency: V.t(`currency.${res.toCurrency}.short`) }), 'ok');
-      renderForge();
+    if (res.recipe.mode === 'exchange') {
+      V.Audio.playSell();
+      toast(V.t('forge.exchanged', { received: formatCurrencyMapPlain(res.received, '+') }), 'ok');
+    } else if (res.wins > 0) {
+      V.Audio.playRarityDrop('rare', 'standard');
+      toast(V.t('forge.success', { wins: res.wins, tries: res.tries, received: formatCurrencyMapPlain(res.received, '+') }), 'ok');
+    } else {
+      V.Audio.playError();
+      toast(V.t('forge.fail', { sh: V.formatNumber(res.failShards) }), 'warn');
     }
+
+    renderForge();
+    renderHud();
   }
 
-  // =========================================================================
-  // 7. BANK I BONUSY (1H / 24H + STREAK / ZASIŁEK AWARYJNY)
-  // =========================================================================
-  function renderBank(rewardsOverride) {
-    const summary = rewardsOverride || V.Economy.getRewardsSummary();
+  // --- BANK I BONUSY (CYKLE > 7 DNI + SKRÓT DO AIM-CLICKERA) ---
+  function renderBank() {
+    const st = V.Economy.getBonusStatus();
+    if (!st || !st.hourly) return;
 
-    const clockWarn = $('bankClockWarn');
-    if (clockWarn) clockWarn.style.display = summary.hourly.clockTampered ? 'flex' : 'none';
+    const warnEl = document.getElementById('bankClockWarn');
+    if (warnEl) warnEl.style.display = st.clockTamper ? 'flex' : 'none';
 
-    const seasonBanner = $('bankSeasonBanner');
-    const seasonText = $('bankSeasonText');
-    if (seasonBanner && seasonText) {
-      if (summary.seasonal && summary.seasonal.profile) {
-        seasonBanner.style.display = 'flex';
-        seasonText.textContent = V.t('bank.seasonalActive', { name: V.pick(summary.seasonal.profile.name) });
-      } else {
-        seasonBanner.style.display = 'none';
-      }
+    const seasonBanner = document.getElementById('bankSeasonBanner');
+    const seasonText = document.getElementById('bankSeasonText');
+    if (seasonBanner) seasonBanner.style.display = st.seasonal.active ? 'flex' : 'none';
+    if (seasonText && st.seasonal.active) {
+      seasonText.textContent = V.t('bank.seasonActive', { name: V.pick(st.seasonal.name) });
     }
 
-    // 1. Bonus godzinowy
-    const h = summary.hourly;
-    const cardH = $('cardHourly');
-    if (cardH) cardH.classList.toggle('is-ready', h.ready);
-    if ($('hourlyTimer')) {
-      $('hourlyTimer').textContent = h.ready ? V.t('bank.ready') : V.t('bank.nextIn', { time: V.formatDuration(h.remainingMs) });
-    }
-    if ($('hourlyReward')) $('hourlyReward').innerHTML = formatCurrencyMap(h.reward);
-    if ($('hourlyNote')) {
-      $('hourlyNote').textContent = h.levelBonusPct > 0 ? V.t('ui.hourlyBonusNote', { pct: h.levelBonusPct }) : '';
-    }
-    if ($('btnClaimHourly')) $('btnClaimHourly').disabled = !h.ready;
+    // Bonus godzinowy
+    const cardH = document.getElementById('cardHourly');
+    const hTimer = document.getElementById('hourlyTimer');
+    const hRew = document.getElementById('hourlyReward');
+    const hNote = document.getElementById('hourlyNote');
+    const hBtn = document.getElementById('btnClaimHourly');
+    if (cardH) cardH.classList.toggle('is-ready', st.hourly.ready);
+    if (hTimer) hTimer.textContent = st.hourly.ready ? V.t('bank.ready') : V.formatDuration(st.hourly.remainingMs);
+    if (hRew) hRew.innerHTML = formatCurrencyMapHtml(st.hourly.rewards, '+');
+    if (hNote) hNote.textContent = V.t('bank.hourlyDesc');
+    if (hBtn) hBtn.disabled = !st.hourly.ready || V.State.isTabLocked();
 
-    // 2. Zasiłek awaryjny
-    const b = summary.bailout;
-    const cardB = $('cardBailout');
-    if (cardB) cardB.classList.toggle('is-ready', b.ready);
-    if ($('bailoutTimer')) {
-      if (b.ready) $('bailoutTimer').textContent = V.t('bank.ready');
-      else if (b.remainingMs > 0) $('bailoutTimer').textContent = V.t('bank.nextIn', { time: V.formatDuration(b.remainingMs) });
-      else $('bailoutTimer').textContent = `${V.formatNumber(b.netWorthMc)} / ${V.formatNumber(b.maxNetWorthMc)} MC`;
+    // Zasiłek awaryjny + skrót do Aim-Clickera
+    const cardB = document.getElementById('cardBailout');
+    const bTimer = document.getElementById('bailoutTimer');
+    const bRew = document.getElementById('bailoutReward');
+    const bNote = document.getElementById('bailoutNote');
+    const bBtn = document.getElementById('btnClaimBailout');
+    if (cardB) cardB.classList.toggle('is-ready', st.bailout.ready);
+    if (bTimer) {
+      bTimer.textContent = !st.bailout.eligible
+        ? '—'
+        : (st.bailout.ready ? V.t('bank.ready') : V.formatDuration(st.bailout.remainingMs));
     }
-    if ($('bailoutReward')) $('bailoutReward').innerHTML = formatCurrencyMap(b.reward);
-    if ($('bailoutNote')) {
-      $('bailoutNote').textContent = b.ready
-        ? V.t('ui.bailoutAvailable')
-        : (b.blockReason === 'NET_WORTH_TOO_HIGH'
-            ? V.t('bank.bailoutBlocked', { limit: V.formatNumber(b.maxNetWorthMc) })
-            : V.t('ui.bailoutUsage', { used: b.usedToday, max: b.maxPerDay, worth: V.formatNumber(b.netWorthMc) }));
+    if (bRew) bRew.innerHTML = formatCurrencyMapHtml(st.bailout.rewards, '+');
+    if (bNote) {
+      bNote.innerHTML = `${V.escapeHtml(st.bailout.eligible ? V.t('bank.bailoutDesc') : V.t('bank.bailoutUnavailable'))}`;
     }
-    if ($('btnClaimBailout')) $('btnClaimBailout').disabled = !b.ready;
+    if (bBtn) bBtn.disabled = !st.bailout.ready || V.State.isTabLocked();
 
-    // 3. Bonus dzienny + 7-dniowy Streak
-    const d = summary.daily;
-    const cardD = $('cardDaily');
+    // Bonus dzienny (nieograniczona seria > 7 dni + kamienie milowe)
+    const d = st.daily;
+    const cardD = document.getElementById('cardDaily');
+    const dBadge = document.getElementById('dailyStreakBadge');
+    const dTimer = document.getElementById('dailyTimer');
+    const dRew = document.getElementById('dailyReward');
+    const dTrack = document.getElementById('dailyStreakTrack');
+    const dBtn = document.getElementById('btnClaimDaily');
+
     if (cardD) cardD.classList.toggle('is-ready', d.ready);
-    if ($('dailyStreakBadge')) {
-      $('dailyStreakBadge').textContent = `${V.t('bank.streak')}: ${d.currentStreak}`;
+    if (dBadge) {
+      dBadge.textContent = V.t('bank.streakCycle', {
+        cycle: d.cycle,
+        day: d.nextDay,
+        mult: d.cycleMult.toFixed(2)
+      });
     }
-    if ($('dailyTimer')) {
-      $('dailyTimer').textContent = d.ready ? V.t('bank.ready') : V.t('bank.nextIn', { time: V.formatDuration(d.remainingMs) });
+    if (dTimer) dTimer.textContent = d.ready ? V.t('bank.ready') : V.formatDuration(d.remainingMs);
+    if (dRew) {
+      const ms = d.nextMilestone;
+      const msHtml = ms
+        ? `<div style="font-size:0.75rem;color:var(--v-warn);width:100%;font-weight:600;">★ ${V.escapeHtml(V.t('bank.nextMilestone', { day: ms.day, reward: formatCurrencyMapPlain(ms.bonus, '+') }))}</div>`
+        : '';
+      dRew.innerHTML = `${formatCurrencyMapHtml(d.rewards, '+')}${msHtml}`;
     }
-    if ($('dailyReward')) $('dailyReward').innerHTML = formatCurrencyMap(d.reward);
-    if ($('btnClaimDaily')) $('btnClaimDaily').disabled = !d.ready;
-
-    const track = $('dailyStreakTrack');
-    if (track && Array.isArray(d.allDays)) {
-      const completedInCycle = d.currentStreak > 0 && d.nextDay === 1 && !d.ready
-        ? d.allDays.length
-        : (d.nextDay - 1);
-
-      track.innerHTML = d.allDays.map((tier) => {
-        const isDone = tier.day <= completedInCycle;
-        const isNext = tier.day === d.nextDay;
-        const extras = [];
-        if (tier.CR > 0) extras.push(`+${tier.CR} CR`);
-        if (d.seasonalActive && tier.ST > 0) extras.push(`+${tier.ST} ST`);
+    if (dTrack) {
+      dTrack.innerHTML = d.weekPreview.map((dayItem) => {
+        const cls = `v-streak-day ${dayItem.claimed ? 'is-claimed' : ''} ${dayItem.current ? 'is-current' : ''} ${dayItem.isMilestone ? 'is-milestone' : ''}`;
         return `
-          <div class="v-streak-day ${isDone ? 'is-done' : ''} ${isNext ? 'is-next' : ''}">
-            <span>${V.escapeHtml(V.t('bank.streakDay', { day: tier.day }))}</span>
-            <strong>+${V.formatCompact(tier.MC)} MC</strong>
-            ${extras.length ? `<span style="color:var(--c-cr);">${V.escapeHtml(extras.join(' '))}</span>` : ''}
+          <div class="${cls}">
+            <strong>${V.escapeHtml(V.t('bank.streakDay', { day: dayItem.day }))}${dayItem.isMilestone ? ' ★' : ''}</strong>
+            <span style="color:var(--v-text-secondary);font-size:0.66rem;">${V.escapeHtml(formatCurrencyMapPlain(dayItem.rewards, '+'))}</span>
           </div>
         `;
       }).join('');
     }
+    if (dBtn) dBtn.disabled = !d.ready || V.State.isTabLocked();
   }
 
-  // =========================================================================
-  // 8. PROFIL (PRZEGLĄD / EKWIPUNEK / KOLEKCJA / CENTRUM ZAPISU .TXT)
-  // =========================================================================
-  function switchProfileTab(tabName, silent = false) {
-    const valid = ['overview', 'inventory', 'collection', 'save'];
-    const target = valid.includes(tabName) ? tabName : 'overview';
-    if (!silent && uiState.profileTab !== target) V.Audio.playTab();
-    uiState.profileTab = target;
-
-    document.querySelectorAll('[data-profile-tab]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.profileTab === target);
+  // --- PROFIL: PRZEGLĄD, ZAAWANSOWANY PLECAK, KOLEKCJA, .TXT ---
+  function renderProfile() {
+    document.querySelectorAll('[data-profile-tab]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.profileTab === profileTab);
     });
 
     const panes = {
-      overview: $('profPaneOverview'),
-      inventory: $('profPaneInventory'),
-      collection: $('profPaneCollection'),
-      save: $('profPaneSave')
+      overview: document.getElementById('profPaneOverview'),
+      inventory: document.getElementById('profPaneInventory'),
+      collection: document.getElementById('profPaneCollection'),
+      save: document.getElementById('profPaneSave')
     };
     Object.keys(panes).forEach((k) => {
-      if (panes[k]) panes[k].style.display = k === target ? 'flex' : 'none';
+      if (panes[k]) panes[k].style.display = k === profileTab ? 'flex' : 'none';
     });
 
-    renderProfileActivePane();
-  }
-
-  function renderProfileActivePane() {
-    if (uiState.profileTab === 'overview') renderProfileOverview();
-    else if (uiState.profileTab === 'inventory') renderInventory();
-    else if (uiState.profileTab === 'collection') renderCollection();
+    if (profileTab === 'overview') renderProfileOverview();
+    else if (profileTab === 'inventory') renderInventoryPane();
+    else if (profileTab === 'collection') renderCollectionPane();
   }
 
   function renderProfileOverview() {
     const s = V.State.getState();
-    const prog = V.Economy.getLevelProgress();
-    const balances = V.Economy.getAllBalances();
-    const netWorth = V.Economy.getNetWorthMc();
-    const colProg = V.Inventory.getCollectionProgress();
+    if (!s) return;
 
-    if ($('profLevelVal')) $('profLevelVal').textContent = `${V.t('app.level')} ${prog.level}`;
-    if ($('profXpText')) $('profXpText').textContent = `${V.formatNumber(prog.xp)} / ${V.formatNumber(prog.xpRequired)} ${V.t('app.xp')} (${prog.percent}%)`;
-    if ($('profXpFill')) $('profXpFill').style.width = `${prog.percent}%`;
-    if ($('profNetWorth')) $('profNetWorth').textContent = `${V.formatNumber(netWorth)} MC`;
+    const reqXp = V.Economy.xpRequiredForLevel(s.level);
+    const pct = Math.min(100, Math.round((s.xp / reqXp) * 100));
+    const netWorth = V.Economy.getNetWorthMc(s);
 
-    const wGrid = $('profWalletsGrid');
+    const lvlVal = document.getElementById('profLevelVal');
+    const xpTxt = document.getElementById('profXpText');
+    const xpFill = document.getElementById('profXpFill');
+    const nwEl = document.getElementById('profNetWorth');
+
+    if (lvlVal) lvlVal.textContent = V.t('app.levelFull', { lvl: s.level });
+    if (xpTxt) xpTxt.textContent = `${V.formatNumber(s.xp)} / ${V.formatNumber(reqXp)} XP`;
+    if (xpFill) xpFill.style.width = `${pct}%`;
+    if (nwEl) nwEl.textContent = `${V.formatNumber(netWorth)} MC`;
+
+    // Portfel 5 walut + przycisk instrukcji walut
+    const wGrid = document.getElementById('profWalletsGrid');
     if (wGrid) {
-      wGrid.innerHTML = V.Catalog.CURRENCY_ORDER.map((code) => {
-        const col = getCurrencyColor(code);
+      const bal = V.Economy.getAllBalances();
+      const tiles = ['MC', 'SH', 'CR', 'NV', 'ST'].map((code) => {
+        const cDef = V.Catalog.CURRENCIES[code];
         return `
-          <div class="v-wallet-card" style="--cur-col:${col};" data-help-key="help.currency.${code}" data-help-title-key="currency.${code}.name">
-            <span class="v-wallet-name">${V.escapeHtml(V.t(`currency.${code}.name`))} (${V.escapeHtml(V.t(`currency.${code}.short`))})</span>
-            <span class="v-wallet-val">${V.formatNumber(balances[code])}</span>
+          <div class="v-wallet-tile" style="--cur-col:${cDef.color};">
+            <span style="font-size:0.72rem;color:var(--v-text-muted);">${V.escapeHtml(V.t(`currency.${code}.name`))}</span>
+            <strong style="font-size:1.1rem;color:${cDef.color};font-variant-numeric:tabular-nums;">${V.formatNumber(bal[code] || 0)} ${code}</strong>
+            <span style="font-size:0.69rem;color:var(--v-text-secondary);line-height:1.35;">${V.escapeHtml(V.t(`help.currency.${code}`))}</span>
           </div>
         `;
       }).join('');
+      wGrid.innerHTML = `${tiles}
+        <button type="button" class="v-wallet-tile" data-open-currency-guide="1" style="--cur-col:var(--v-accent);cursor:pointer;justify-content:center;align-items:center;text-align:center;">
+          <strong style="color:var(--v-accent);font-size:0.9rem;">? ${V.escapeHtml(V.t('action.currencyGuide'))}</strong>
+          <span style="font-size:0.72rem;color:var(--v-text-secondary);">${V.escapeHtml(V.t('currencyGuide.title'))}</span>
+        </button>`;
     }
 
-    const stGrid = $('profStatsGrid');
-    if (stGrid && s) {
-      const bd = s.stats.bestDrop;
-      let bestDropText = V.t('ui.noBestDrop');
-      if (bd) {
-        const def = V.Catalog.getItem(bd.itemId);
-        const name = def ? V.pick(def.name) : bd.itemId;
-        bestDropText = `${name} (${V.formatNumber(bd.value)} ${V.t(`currency.${bd.sellCurrency || 'MC'}.short`)})`;
-      }
-
-      const cards = [
-        { label: V.t('profile.statOpened'), val: V.formatNumber(s.stats.openedTotal) },
-        { label: V.t('profile.statGames'), val: V.formatNumber(s.stats.gamesPlayed) },
-        { label: V.t('profile.statCollection'), val: `${colProg.discovered} / ${colProg.total} (${colProg.percent}%)` },
-        { label: V.t('profile.statBestDrop'), val: bestDropText },
-        { label: V.t('profile.statEarned'), val: `${V.formatNumber(s.stats.totalEarnedMc)} MC` },
-        { label: V.t('profile.statSpent'), val: `${V.formatNumber(s.stats.totalSpentMc)} MC` },
-        { label: V.t('ui.forgeWinLoss'), val: `${V.formatNumber(s.stats.forgeSuccess)} / ${V.formatNumber(s.stats.forgeFail)}` }
+    // Statystyki konta
+    const stGrid = document.getElementById('profStatsGrid');
+    if (stGrid) {
+      const colStats = V.Inventory.getCollectionStats();
+      const bestDef = s.stats.bestDropId ? V.Catalog.getItem(s.stats.bestDropId) : null;
+      const statsList = [
+        { label: V.t('profile.statOpened'), val: V.formatNumber((s.stats.casesOpened || 0) + (s.stats.packsOpened || 0)) },
+        { label: V.t('profile.statGames'), val: V.formatNumber(s.stats.gamesPlayed || 0) },
+        { label: V.t('profile.statUpgrades'), val: V.formatNumber(s.stats.upgradesWon || 0) },
+        { label: V.t('profile.statContracts'), val: V.formatNumber(s.stats.contractsDone || 0) },
+        { label: V.t('profile.statMegas'), val: V.formatNumber(s.stats.megasCrafted || 0) },
+        { label: V.t('profile.statCollection'), val: `${colStats.discovered} / ${colStats.total} (${colStats.pct}%)` },
+        { label: V.t('profile.statStreak'), val: V.t('bank.streakDay', { day: s.timers.dailyStreak || 0 }) },
+        { label: V.t('profile.statBestDrop'), val: bestDef ? `${V.pick(bestDef.name)} (${V.formatCompact(s.stats.bestDropMc)} MC)` : '—' }
       ];
-
-      stGrid.innerHTML = cards.map((c) => `
-        <div class="v-stat-card">
-          <span class="v-stat-label">${V.escapeHtml(c.label)}</span>
-          <span class="v-stat-val" style="font-size:0.92rem;">${V.escapeHtml(c.val)}</span>
+      stGrid.innerHTML = statsList.map((row) => `
+        <div class="v-stat-tile">
+          <span>${V.escapeHtml(row.label)}</span>
+          <strong>${V.escapeHtml(row.val)}</strong>
         </div>
       `).join('');
     }
   }
 
-  function renderRarityFilterChips(containerId, activeRarity, attrName) {
-    const el = $(containerId);
-    if (!el) return;
+  // Wstrzykuje zaawansowany pasek filtrów plecaka (Typ, Linia/Kategoria, Sortowanie po czystości)
+  function ensureAdvancedInventoryControls() {
+    const pane = document.getElementById('profPaneInventory');
+    if (!pane) return;
 
-    const chips = [
-      `<button type="button" class="v-chip ${activeRarity === 'all' ? 'active' : ''}" ${attrName}="all">${V.escapeHtml(V.t('profile.filterAll'))}</button>`
-    ];
+    const sortSel = document.getElementById('invSort');
+    if (sortSel && !sortSel.dataset.v2Upgraded) {
+      sortSel.dataset.v2Upgraded = '1';
+      sortSel.innerHTML = `
+        <option value="newest">${V.escapeHtml(V.t('profile.sortNewest'))}</option>
+        <option value="value_desc">${V.escapeHtml(V.t('profile.sortValueDesc'))}</option>
+        <option value="value_asc">${V.escapeHtml(V.t('profile.sortValueAsc'))}</option>
+        <option value="float_asc">${V.escapeHtml(V.t('profile.sortFloatAsc'))}</option>
+        <option value="float_desc">${V.escapeHtml(V.t('profile.sortFloatDesc'))}</option>
+        <option value="rarity">${V.escapeHtml(V.t('profile.sortRarity'))}</option>
+      `;
+      sortSel.value = invFilters.sort;
+    }
 
-    V.Catalog.RARITY_ORDER.forEach((r) => {
-      const col = V.Catalog.RARITIES[r].color;
-      const isActive = activeRarity === r;
-      chips.push(
-        `<button type="button" class="v-chip ${isActive ? 'active' : ''}" ${attrName}="${r}" style="${isActive ? '' : `border-color:${col}44;color:${col};`}">${V.escapeHtml(V.t(`rarity.${r}`))}</button>`
-      );
+    const firstBox = pane.querySelector('.v-box');
+    if (!firstBox || firstBox.querySelector('#invAdvancedBar')) return;
+
+    const adv = document.createElement('div');
+    adv.id = 'invAdvancedBar';
+    adv.className = 'v-toolbar';
+    adv.innerHTML = `
+      <div class="v-seg" id="invKindSeg">
+        <button type="button" class="v-seg-btn active" data-inv-kind="all">${V.escapeHtml(V.t('profile.filterKindAll'))}</button>
+        <button type="button" class="v-seg-btn" data-inv-kind="item">${V.escapeHtml(V.t('profile.filterKindItem'))}</button>
+        <button type="button" class="v-seg-btn" data-inv-kind="card">${V.escapeHtml(V.t('profile.filterKindCard'))}</button>
+        <button type="button" class="v-seg-btn" data-inv-kind="mega">${V.escapeHtml(V.t('profile.filterMegaOnly'))}</button>
+      </div>
+      <select id="invLineFilter" class="v-select" style="width:auto;min-width:190px;" aria-label="Linia / Kategoria"></select>
+      <button type="button" class="v-btn v-btn-secondary v-btn-sm" id="btnInvResetFilters">${V.escapeHtml(V.t('action.resetFilters'))}</button>
+      <span id="invShownCount" style="font-size:0.75rem;color:var(--v-text-muted);margin-left:auto;font-variant-numeric:tabular-nums;"></span>
+    `;
+
+    const chips = firstBox.querySelector('#invRarityChips');
+    if (chips) firstBox.insertBefore(adv, chips);
+    else firstBox.appendChild(adv);
+
+    // Zdarzenia nowych filtrów
+    adv.addEventListener('click', (e) => {
+      const kBtn = e.target.closest('[data-inv-kind]');
+      if (kBtn) {
+        const val = kBtn.dataset.invKind;
+        if (val === 'mega') {
+          invFilters.kind = 'all';
+          invFilters.megaOnly = true;
+        } else {
+          invFilters.kind = val;
+          invFilters.megaOnly = false;
+        }
+        invFilters.line = 'all';
+        V.Audio.playClick();
+        renderInventoryPane();
+        return;
+      }
+
+      if (e.target.closest('#btnInvResetFilters')) {
+        invFilters.kind = 'all';
+        invFilters.line = 'all';
+        invFilters.rarity = 'all';
+        invFilters.finish = 'all';
+        invFilters.megaOnly = false;
+        invFilters.sort = 'newest';
+        invFilters.search = '';
+        const sr = document.getElementById('invSearch');
+        const fin = document.getElementById('invFinishFilter');
+        const srt = document.getElementById('invSort');
+        if (sr) sr.value = '';
+        if (fin) fin.value = 'all';
+        if (srt) srt.value = 'newest';
+        V.Audio.playClick();
+        renderInventoryPane();
+      }
     });
 
-    el.innerHTML = chips.join('');
+    const lineSel = adv.querySelector('#invLineFilter');
+    if (lineSel) {
+      lineSel.addEventListener('change', () => {
+        invFilters.line = lineSel.value;
+        V.Audio.playClick();
+        renderInventoryPane();
+      });
+    }
   }
 
-  function renderInventory() {
-    renderRarityFilterChips('invRarityChips', uiState.invRarity, 'data-inv-rarity');
+  function renderInventoryPane() {
+    ensureAdvancedInventoryControls();
 
-    const cap = V.Inventory.getCapacityInfo();
-    if ($('invCapacityText')) $('invCapacityText').textContent = `${V.formatNumber(cap.used)} / ${V.formatNumber(cap.max)}`;
+    const s = V.State.getState();
+    const grid = document.getElementById('invGrid');
+    const chipsEl = document.getElementById('invRarityChips');
+    const capEl = document.getElementById('invCapacityText');
+    const shownEl = document.getElementById('invShownCount');
+    const lineSel = document.getElementById('invLineFilter');
+    const kindSeg = document.getElementById('invKindSeg');
 
-    const dupes = V.Inventory.getDuplicateCandidates();
-    const unlocked = V.Inventory.getUnlockedSummary();
-
-    const btnSellDupes = $('btnInvSellDupes');
-    const btnSalvageDupes = $('btnInvSalvageDupes');
-    const btnSellAll = $('btnInvSellAll');
-
-    if (btnSellDupes) {
-      btnSellDupes.disabled = dupes.count === 0;
-      btnSellDupes.innerHTML = `<span>${V.escapeHtml(V.t('action.sellDupes'))}${dupes.count ? ` (${dupes.count})` : ''}</span>`;
-    }
-    if (btnSalvageDupes) {
-      btnSalvageDupes.disabled = dupes.count === 0;
-      btnSalvageDupes.innerHTML = `<span>${V.escapeHtml(V.t('action.salvageDupes'))}${dupes.count ? ` (+${V.formatNumber(dupes.salvageShards)} SH)` : ''}</span>`;
-    }
-    if (btnSellAll) {
-      btnSellAll.disabled = unlocked.count === 0;
-      btnSellAll.innerHTML = `<span>${V.escapeHtml(V.t('action.sellAll'))}${unlocked.count ? ` (${unlocked.count})` : ''}</span>`;
+    if (kindSeg) {
+      const activeKey = invFilters.megaOnly ? 'mega' : invFilters.kind;
+      kindSeg.querySelectorAll('[data-inv-kind]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.invKind === activeKey);
+      });
     }
 
-    const items = V.Inventory.getItems({
-      search: uiState.invSearch,
-      sort: uiState.invSort,
-      rarity: uiState.invRarity,
-      finish: uiState.invFinish
-    });
+    if (lineSel) {
+      const lines = V.Catalog.getLines(invFilters.kind);
+      const opts = [`<option value="all">${V.escapeHtml(V.t('profile.filterLineAll'))}</option>`];
+      lines.forEach((l) => {
+        const prefix = l.kind === 'card' ? '♠ ' : '◆ ';
+        opts.push(`<option value="${V.escapeHtml(l.id)}" ${invFilters.line === l.id ? 'selected' : ''}>${prefix}${V.escapeHtml(V.pick(l.name))}</option>`);
+      });
+      lineSel.innerHTML = opts.join('');
+    }
 
-    const grid = $('invGrid');
+    if (chipsEl) {
+      const rarities = ['all', ...V.Catalog.ALL_RARITY_ORDER];
+      chipsEl.innerHTML = rarities.map((r) => {
+        const col = r !== 'all' && V.Catalog.RARITIES[r] ? V.Catalog.RARITIES[r].color : null;
+        const active = invFilters.rarity === r;
+        return `
+          <button type="button" class="v-chip ${active ? 'active' : ''}" data-inv-rarity="${r}"
+            style="${!active && col ? `color:${col};border-color:${col}44;` : ''}">
+            ${V.escapeHtml(r === 'all' ? V.t('profile.filterAll') : V.t(`rarity.${r}`))}
+          </button>
+        `;
+      }).join('');
+    }
+
+    const totalInv = s && Array.isArray(s.inventory) ? s.inventory.length : 0;
+    if (capEl) capEl.textContent = `${totalInv} / ${V.State.MAX_INVENTORY}`;
+
+    const items = V.Inventory.getItems(invFilters);
+    if (shownEl) shownEl.textContent = V.t('profile.shownCount', { shown: items.length, total: totalInv });
+
     if (!grid) return;
-
     if (!items.length) {
-      const emptyKey = cap.used === 0 ? 'profile.inventoryEmpty' : 'ui.emptyFiltered';
-      grid.innerHTML = `<div class="v-empty" style="grid-column:1/-1;">${V.escapeHtml(V.t(emptyKey))}</div>`;
+      grid.innerHTML = `<div class="v-empty" style="grid-column:1/-1;">${V.escapeHtml(V.t('profile.emptyInv'))}</div>`;
       return;
     }
 
-    // Bezpieczny limit renderu naraz dla maksymalnej płynności na telefonie
-    const visible = items.slice(0, 180);
-    grid.innerHTML = visible.map((it) => renderItemCard(it, { showActions: true, showLock: true, clickableDetail: true })).join('');
+    grid.innerHTML = items.slice(0, 160).map((it) => renderItemCard(it, {
+      showActions: true,
+      showLock: true,
+      clickableDetail: true
+    })).join('');
   }
 
-  function renderCollection() {
-    renderRarityFilterChips('colRarityChips', uiState.colRarity, 'data-col-rarity');
+  function renderCollectionPane() {
+    const s = V.State.getState();
+    const grid = document.getElementById('colGrid');
+    const progTxt = document.getElementById('colProgressText');
+    const progFill = document.getElementById('colProgressFill');
+    const chipsEl = document.getElementById('colRarityChips');
+    if (!s || !grid) return;
 
-    const totalProg = V.Inventory.getCollectionProgress();
-    if ($('colProgressText')) {
-      $('colProgressText').textContent = `${totalProg.discovered} / ${totalProg.total} (${totalProg.percent}%)`;
+    const stats = V.Inventory.getCollectionStats();
+    if (progTxt) progTxt.textContent = `${stats.discovered} / ${stats.total} (${stats.pct}%)`;
+    if (progFill) progFill.style.width = `${stats.pct}%`;
+
+    if (chipsEl) {
+      const kindBtns = ['all', 'item', 'card'].map((k) => {
+        const key = k === 'all' ? 'profile.filterKindAll' : (k === 'item' ? 'profile.filterKindItem' : 'profile.filterKindCard');
+        return `<button type="button" class="v-chip ${colKindFilter === k ? 'active' : ''}" data-col-kind="${k}">${V.escapeHtml(V.t(key))}</button>`;
+      }).join('');
+
+      const rarBtns = ['all', ...V.Catalog.ALL_RARITY_ORDER].map((r) => {
+        const col = r !== 'all' && V.Catalog.RARITIES[r] ? V.Catalog.RARITIES[r].color : null;
+        const active = colRarityFilter === r;
+        return `<button type="button" class="v-chip ${active ? 'active' : ''}" data-col-rarity="${r}" style="${!active && col ? `color:${col};border-color:${col}44;` : ''}">${V.escapeHtml(r === 'all' ? V.t('profile.filterAll') : V.t(`rarity.${r}`))}</button>`;
+      }).join('');
+
+      chipsEl.innerHTML = `${kindBtns}<span style="width:1px;height:18px;background:var(--v-border);margin:0 4px;"></span>${rarBtns}`;
     }
-    if ($('colProgressFill')) {
-      $('colProgressFill').style.width = `${totalProg.percent}%`;
-    }
 
-    const filtered = V.Inventory.getCollectionProgress({ rarity: uiState.colRarity });
-    const grid = $('colGrid');
-    if (!grid) return;
+    const discSet = new Set(s.collection || []);
+    const list = V.Catalog.ITEMS.filter((def) => {
+      if (colKindFilter !== 'all' && def.kind !== colKindFilter) return false;
+      if (colRarityFilter !== 'all' && def.rarity !== colRarityFilter) return false;
+      return true;
+    });
 
-    grid.innerHTML = filtered.entries.map((entry) => {
-      const rCol = entry.rarityDef.color;
-      const finBadges = entry.finishes.length
-        ? entry.finishes.map((f) => `<span class="v-tag v-tag-finish-${V.escapeHtml(f)}" style="font-size:0.6rem;padding:1px 5px;">${V.escapeHtml(V.t(`finish.${f}`))}</span>`).join('')
-        : '';
-
-      return `
-        <article class="v-item-card rarity-${V.escapeHtml(entry.rarity)} ${entry.discovered ? '' : 'is-undiscovered'}" ${entry.discovered ? 'data-tilt' : ''}>
-          <div class="v-item-top">
-            <span class="v-tag" style="color:${rCol};">${V.escapeHtml(V.t(`rarity.${entry.rarity}`))}</span>
-            <span style="font-size:0.68rem;color:var(--v-text-muted);">${entry.discovered ? V.escapeHtml(V.t('ui.discoveredCount', { count: entry.count })) : '???'}</span>
-          </div>
-          <div class="v-item-art" aria-hidden="true">${entry.discovered ? V.escapeHtml(entry.icon) : '?'}</div>
-          <div class="v-item-name">${entry.discovered ? V.escapeHtml(entry.name) : V.escapeHtml(V.t('ui.undiscovered'))}</div>
-          <div class="v-item-meta">
-            <span>${entry.discovered && entry.bestFloat != null ? `Best F: ${entry.bestFloat.toFixed(4)}` : '—'}</span>
-          </div>
-          <div style="display:flex;flex-wrap:wrap;gap:4px;min-height:18px;position:relative;z-index:2;">${finBadges}</div>
-          <div class="v-item-price">
-            <span>${formatCurrencyInline(entry.sellCurrency, entry.baseValue)}</span>
-          </div>
-        </article>
-      `;
+    grid.innerHTML = list.map((def) => {
+      const discovered = discSet.has(def.id);
+      const mockEnr = V.Inventory.enrichItem({
+        uid: '',
+        itemId: def.id,
+        finish: 'standard',
+        float: 0.25,
+        locked: false
+      });
+      if (!mockEnr) return '';
+      const html = renderItemCard(mockEnr, { showActions: false, showLock: false, clickableDetail: false });
+      return discovered ? html : html.replace('class="v-item-card ', 'class="v-item-card is-undiscovered ');
     }).join('');
   }
 
-  // --- CENTRUM ZAPISU (.TXT) ---
-  async function handleExportTxt() {
-    try {
-      const pass = ($('savePassInput') && $('savePassInput').value) || '';
-      const file = await V.State.exportToTxt({ passphrase: pass });
-      V.Crypto.downloadTxtFile(file.text, file.filename);
-      V.Audio.playCoin();
-      V.toast(V.t('save.exported'), 'ok');
-    } catch (e) {
-      V.toast(V.errorMessage('GENERIC'), 'error');
-    }
-  }
-
-  async function handleCopySaveCode() {
-    try {
-      const pass = ($('savePassInput') && $('savePassInput').value) || '';
-      const file = await V.State.exportToTxt({ passphrase: pass });
-      if ($('saveCodeArea')) $('saveCodeArea').value = file.text;
-      const copied = await V.copyText(file.text);
-      if (copied) {
-        V.Audio.playClick();
-        V.toast(V.t('save.copied'), 'ok');
-      }
-    } catch (e) {
-      V.toast(V.errorMessage('GENERIC'), 'error');
-    }
-  }
-
-  async function executeImportRaw(rawText, passphrase) {
-    const res = await V.State.importFromTxt(rawText, { passphrase });
-    if (!res.ok) {
-      V.toast(V.errorMessage(res.errorCode, res), 'error');
-      return false;
-    }
-
-    if ($('saveCodeArea')) $('saveCodeArea').value = '';
-    if ($('savePassInput')) $('savePassInput').value = '';
-
-    // Synchronizuj poprzednie salda, aby uniknąć fałszywego naliczania po pełnym wczytaniu
-    uiState.prevBalances = V.Economy.getAllBalances();
-    V.Audio.playBonus();
-    V.Fx.celebrateSeason();
-    V.toast(V.t('save.imported'), 'ok', 3200);
-    renderAll();
-    return true;
-  }
-
-  function openImportConfirmModal(rawText) {
-    const header = V.Crypto.inspectSaveHeader(rawText);
-    if (!header.valid) {
-      V.toast(V.t('save.invalid'), 'error');
-      return;
-    }
-
-    const currentPass = ($('savePassInput') && $('savePassInput').value) || '';
-    const dateStr = header.exportedAt ? new Date(header.exportedAt).toLocaleString() : '—';
-    const modeLabel = header.protectedWithPass ? V.t('ui.importModePass') : V.t('ui.importModeAuto');
-
-    const html = `
-      <p class="v-modal-text">${V.escapeHtml(V.t('ui.importConfirmDesc'))}</p>
-      <div class="v-stat-grid">
-        <div class="v-stat-card">
-          <span class="v-stat-label">${V.escapeHtml(V.t('ui.importMetaDate'))}</span>
-          <span class="v-stat-val" style="font-size:0.84rem;">${V.escapeHtml(dateStr)}</span>
-        </div>
-        <div class="v-stat-card">
-          <span class="v-stat-label">${V.escapeHtml(V.t('ui.importMetaMode'))}</span>
-          <span class="v-stat-val" style="font-size:0.84rem;">${V.escapeHtml(modeLabel)}</span>
-        </div>
-      </div>
-      ${header.protectedWithPass
-        ? `<input type="password" id="modalImportPass" class="v-input" value="${V.escapeHtml(currentPass)}" placeholder="${V.escapeHtml(V.t('save.passPh'))}" autocomplete="off" />`
-        : ''}
-      <div class="v-btn-row" style="justify-content:flex-end;">
-        <button type="button" class="v-btn v-btn-secondary" id="btnCancelImportModal">${V.escapeHtml(V.t('action.cancel'))}</button>
-        <button type="button" class="v-btn v-btn-accent v-hold-btn" id="btnConfirmImportModal" data-hold-ms="1100">
-          <span>${V.escapeHtml(V.t('ui.importHoldBtn'))}</span>
-        </button>
-      </div>
-    `;
-
-    openDetailModal(V.t('ui.importConfirmTitle'), html, (body) => {
-      body.querySelector('#btnCancelImportModal').addEventListener('click', closeDetailModal);
-      const holdBtn = body.querySelector('#btnConfirmImportModal');
-      V.Fx.attachHoldButton(holdBtn, async () => {
-        const passInput = body.querySelector('#modalImportPass');
-        const pass = passInput ? passInput.value : currentPass;
-        const ok = await executeImportRaw(rawText, pass);
-        if (ok) closeDetailModal();
-      }, { durationMs: 1100 });
-    });
-  }
-
-  // =========================================================================
-  // 9. USTAWIENIA (3 TRYBY ANIMACJI, DŹWIĘK, JĘZYK, MOTYWY)
-  // =========================================================================
+  // --- USTAWIENIA ---
   function renderSettings() {
     const s = V.State.getState();
     if (!s || !s.settings) return;
-    const cfg = s.settings;
+    const set = s.settings;
 
-    document.querySelectorAll('[data-anim-opt]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.animOpt === cfg.animLevel);
+    document.querySelectorAll('[data-anim-opt]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.animOpt === set.animLevel);
     });
 
-    const volPct = Math.round((cfg.soundMaster || 0) * 100);
-    if ($('setSoundMaster')) $('setSoundMaster').value = String(volPct);
-    if ($('setSoundMasterVal')) $('setSoundMasterVal').textContent = `${volPct}%`;
-    if ($('setSoundUi')) $('setSoundUi').checked = Boolean(cfg.soundUi);
-    if ($('setSoundGames')) $('setSoundGames').checked = Boolean(cfg.soundGames);
-    if ($('setThemeSync')) $('setThemeSync').checked = Boolean(cfg.themeSync);
-    if ($('setFastOpen')) $('setFastOpen').checked = Boolean(cfg.fastOpen);
+    const themeSync = document.getElementById('setThemeSync');
+    const fastOpen = document.getElementById('setFastOpen');
+    const sMaster = document.getElementById('setSoundMaster');
+    const sMasterVal = document.getElementById('setSoundMasterVal');
+    const sUi = document.getElementById('setSoundUi');
+    const sGames = document.getElementById('setSoundGames');
+
+    if (themeSync) themeSync.checked = Boolean(set.themeSync);
+    if (fastOpen) fastOpen.checked = Boolean(set.fastOpen);
+    if (sMaster) sMaster.value = String(Math.round((set.soundMaster || 0) * 100));
+    if (sMasterVal) sMasterVal.textContent = `${Math.round((set.soundMaster || 0) * 100)}%`;
+    if (sUi) sUi.checked = Boolean(set.soundUi);
+    if (sGames) sGames.checked = Boolean(set.soundGames);
   }
 
-  // =========================================================================
-  // 10. RENDEROWANIE AKTYWNEGO WIDOKU I PODPIĘCIE ZDARZEŃ
-  // =========================================================================
-  function renderActiveView() {
-    if (uiState.view === 'shop') renderHub('shop');
-    else if (uiState.view === 'games') renderHub('games');
-    else if (uiState.view === 'forge') renderForge();
-    else if (uiState.view === 'bank') renderBank();
-    else if (uiState.view === 'profile') renderProfileActivePane();
-    else if (uiState.view === 'settings') renderSettings();
-  }
+  // --- PODPIĘCIE ZDARZEŃ DOM ---
+  function bindGlobalUiEvents() {
+    // Nawigacja (sidebar, mobile bottom-nav, przyciski HUD)
+    document.addEventListener('click', (e) => {
+      const navBtn = e.target.closest('[data-view]');
+      if (navBtn) {
+        V.Audio.playTab();
+        switchView(navBtn.dataset.view);
+        return;
+      }
 
-  function renderAll() {
-    renderHud({ animate: false });
-    renderActiveView();
-  }
+      const jumpBtn = e.target.closest('[data-jump-view]');
+      if (jumpBtn) {
+        V.Audio.playTab();
+        switchView(jumpBtn.dataset.jumpView);
+        return;
+      }
 
-  function bindDomEvents() {
-    // Nawigacja główna (Sidebar + dolny pasek + skróty w HUD)
-    document.querySelectorAll('[data-view]').forEach((btn) => {
-      btn.addEventListener('click', () => switchView(btn.dataset.view));
-    });
-
-    document.querySelectorAll('[data-jump-view]').forEach((btn) => {
-      btn.addEventListener('click', () => switchView(btn.dataset.jumpView));
-    });
-
-    // Kliknięcie waluty w HUD (krótkie: przejście do Kuźni / Banku; długie: Long-Press Popover z vault-fx.js)
-    document.querySelectorAll('.v-cur-pill[data-currency]').forEach((pill) => {
-      pill.addEventListener('click', () => {
+      const langBtn = e.target.closest('.lang-btn[data-lang]');
+      if (langBtn) {
         V.Audio.playClick();
-        const cur = pill.dataset.currency;
-        if (cur === 'MC' || cur === 'ST') switchView('bank');
-        else switchView('forge');
-      });
-    });
+        V.I18n.setLang(langBtn.dataset.lang);
+        return;
+      }
 
-    // Języki (PL / EN / ES)
-    document.querySelectorAll('.lang-btn[data-lang]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        V.Audio.playClick();
-        V.I18n.setLang(btn.dataset.lang);
-      });
-    });
+      const openModBtn = e.target.closest('[data-open-module]');
+      if (openModBtn) {
+        openModule(openModBtn.dataset.openModule);
+        return;
+      }
 
-    // Huby Sklepu i Gier (delegowane)
-    ['shopHubGrid', 'gamesHubGrid'].forEach((gridId) => {
-      const el = $(gridId);
-      if (!el) return;
-      el.addEventListener('click', (e) => {
-        const card = e.target.closest('[data-open-module]');
-        if (!card || card.disabled) return;
-        openGame(card.dataset.moduleCat, card.dataset.openModule);
-      });
-    });
-
-    if ($('btnShopBack')) $('btnShopBack').addEventListener('click', () => closeGame('shop'));
-    if ($('btnGamesBack')) $('btnGamesBack').addEventListener('click', () => closeGame('games'));
-
-    // Kuźnia Walut
-    document.querySelectorAll('[data-forge-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        uiState.forgeTab = btn.dataset.forgeTab;
+      // Zakładki Kuźni i Profilu
+      const fTab = e.target.closest('[data-forge-tab]');
+      if (fTab) {
+        forgeTab = fTab.dataset.forgeTab;
+        document.querySelectorAll('[data-forge-tab]').forEach((b) => b.classList.toggle('active', b.dataset.forgeTab === forgeTab));
         V.Audio.playTab();
         renderForge();
-      });
-    });
+        return;
+      }
 
-    document.querySelectorAll('[data-forge-mult]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        uiState.forgeMult = Number(btn.dataset.forgeMult) || 1;
+      const fMult = e.target.closest('[data-forge-mult]');
+      if (fMult) {
+        forgeMult = Number(fMult.dataset.forgeMult) || 1;
+        document.querySelectorAll('[data-forge-mult]').forEach((b) => b.classList.toggle('active', Number(b.dataset.forgeMult) === forgeMult));
         V.Audio.playClick();
         renderForge();
-      });
+        return;
+      }
+
+      const fExec = e.target.closest('[data-forge-exec]');
+      if (fExec && !fExec.disabled && !fExec.hasAttribute('data-hold-ms')) {
+        handleForgeExecute(fExec.dataset.forgeExec);
+        return;
+      }
+
+      const pTab = e.target.closest('[data-profile-tab]');
+      if (pTab) {
+        profileTab = pTab.dataset.profileTab;
+        V.Audio.playTab();
+        renderProfile();
+        return;
+      }
+
+      // Filtry rzadkości plecaka i kolekcji
+      const invRar = e.target.closest('[data-inv-rarity]');
+      if (invRar) {
+        invFilters.rarity = invRar.dataset.invRarity;
+        V.Audio.playClick();
+        renderInventoryPane();
+        return;
+      }
+
+      const colK = e.target.closest('[data-col-kind]');
+      if (colK) {
+        colKindFilter = colK.dataset.colKind;
+        V.Audio.playClick();
+        renderCollectionPane();
+        return;
+      }
+
+      const colR = e.target.closest('[data-col-rarity]');
+      if (colR) {
+        colRarityFilter = colR.dataset.colRarity;
+        V.Audio.playClick();
+        renderCollectionPane();
+        return;
+      }
+
+      // Animacje w ustawieniach
+      const animBtn = e.target.closest('[data-anim-opt]');
+      if (animBtn) {
+        const lvl = animBtn.dataset.animOpt;
+        V.State.updateSettings({ animLevel: lvl });
+        if (V.Fx) V.Fx.setAnimLevel(lvl);
+        V.Audio.playClick();
+        renderSettings();
+      }
     });
 
-    const forgeGrid = $('forgeRecipesGrid');
-    if (forgeGrid) {
-      forgeGrid.addEventListener('change', (e) => {
-        const chk = e.target.closest('[data-forge-stab]');
-        if (!chk) return;
-        uiState.forgeStabilizers[chk.dataset.forgeStab] = chk.checked;
-        V.Audio.playToggle(chk.checked);
-        renderForge();
-      });
+    // Hold-to-confirm dla Kuźni i akcji zbiorczych
+    document.addEventListener('vault:holdconfirm', async (e) => {
+      const fExec = e.target.closest('[data-forge-exec]');
+      if (fExec && !fExec.disabled) {
+        handleForgeExecute(fExec.dataset.forgeExec);
+        return;
+      }
 
-      // Zwykłe kliknięcie dla przycisków BEZ data-hold-ms
-      forgeGrid.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-forge-exec]');
-        if (!btn || btn.disabled || btn.hasAttribute('data-hold-ms')) return;
-        handleForgeAction(btn);
-      });
-
-      // Potwierdzenie przytrzymaniem dla drogich transmutacji / wymian
-      forgeGrid.addEventListener('vault:holdconfirm', (e) => {
-        const btn = e.target.closest('[data-forge-exec]');
-        if (!btn || btn.disabled) return;
-        handleForgeAction(btn);
-      });
-    }
-
-    // Bank i Bonusy
-    if ($('btnClaimHourly')) {
-      $('btnClaimHourly').addEventListener('click', (e) => {
-        const res = V.Economy.claimHourly();
-        if (!res.ok) {
-          V.toast(V.errorMessage(res.errorCode, res), 'error');
-          return;
-        }
-        V.Audio.playBonus();
-        V.Fx.burst({ origin: e.currentTarget, count: 34, colors: ['#fbbf24', '#34d399', '#ffffff'] });
-        V.toast(V.t('bank.claimed', { amount: formatCurrencyMapPlain(res.reward, ''), currency: '' }).replace(/\s+\.$/, '.'), 'ok');
-        renderBank();
-      });
-    }
-
-    if ($('btnClaimDaily')) {
-      $('btnClaimDaily').addEventListener('click', (e) => {
-        const res = V.Economy.claimDaily();
-        if (!res.ok) {
-          V.toast(V.errorMessage(res.errorCode, res), 'error');
-          return;
-        }
-        V.Audio.playBonus();
-        V.Fx.celebrateSeason(e.currentTarget);
-        V.toast(V.t('bank.claimed', { amount: formatCurrencyMapPlain(res.reward, ''), currency: '' }).replace(/\s+\.$/, '.'), 'ok');
-        renderBank();
-      });
-    }
-
-    if ($('btnClaimBailout')) {
-      $('btnClaimBailout').addEventListener('click', (e) => {
-        const res = V.Economy.claimBailout();
-        if (!res.ok) {
-          V.toast(V.errorMessage(res.errorCode, res), 'error');
-          return;
-        }
-        V.Audio.playCoin();
-        V.Fx.burst({ origin: e.currentTarget, count: 24, colors: ['#fbbf24', '#ffffff'] });
-        V.toast(V.t('bank.claimed', { amount: formatCurrencyMapPlain(res.reward, ''), currency: '' }).replace(/\s+\.$/, '.'), 'ok');
-        renderBank();
-      });
-    }
-
-    // Profil — podzakładki
-    document.querySelectorAll('[data-profile-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => switchProfileTab(btn.dataset.profileTab));
-    });
-
-    // Ekwipunek — wyszukiwanie, sortowanie, filtry
-    if ($('invSearch')) {
-      $('invSearch').addEventListener('input', (e) => {
-        uiState.invSearch = e.target.value;
-        clearTimeout(uiState.searchDebounce);
-        uiState.searchDebounce = setTimeout(renderInventory, 140);
-      });
-    }
-    if ($('invSort')) {
-      $('invSort').addEventListener('change', (e) => {
-        uiState.invSort = e.target.value;
-        V.Audio.playClick();
-        renderInventory();
-      });
-    }
-    if ($('invFinishFilter')) {
-      $('invFinishFilter').addEventListener('change', (e) => {
-        uiState.invFinish = e.target.value;
-        V.Audio.playClick();
-        renderInventory();
-      });
-    }
-    if ($('invRarityChips')) {
-      $('invRarityChips').addEventListener('click', (e) => {
-        const chip = e.target.closest('[data-inv-rarity]');
-        if (!chip) return;
-        uiState.invRarity = chip.dataset.invRarity;
-        V.Audio.playClick();
-        renderInventory();
-      });
-    }
-    if ($('colRarityChips')) {
-      $('colRarityChips').addEventListener('click', (e) => {
-        const chip = e.target.closest('[data-col-rarity]');
-        if (!chip) return;
-        uiState.colRarity = chip.dataset.colRarity;
-        V.Audio.playClick();
-        renderCollection();
-      });
-    }
-
-    // Ekwipunek — zbiorcze akcje Hold-to-Confirm
-    if ($('btnInvSellDupes')) {
-      V.Fx.attachHoldButton($('btnInvSellDupes'), () => {
+      if (e.target.closest('#btnInvSellDupes')) {
         const res = V.Inventory.sellDuplicates();
-        if (!res.ok) {
-          V.toast(V.errorMessage(res.errorCode, res), 'error');
-          return;
+        if (res.ok) {
+          V.Audio.playSell();
+          toast(V.t('profile.sold', { amount: formatCurrencyMapPlain(res.received), currency: '' }).replace(/\s+\.$/, '.'), 'ok');
+          renderInventoryPane();
+        } else {
+          toast(V.errorMessage(res.errorCode, res), 'warn');
         }
-        V.Audio.playSell();
-        V.toast(V.t('profile.sold', { amount: formatCurrencyMapPlain(res.received, ''), currency: '' }).replace(/\s+\.$/, '.'), 'ok');
-        renderInventory();
-      }, { durationMs: 950 });
-    }
+        return;
+      }
 
-    if ($('btnInvSalvageDupes')) {
-      V.Fx.attachHoldButton($('btnInvSalvageDupes'), () => {
+      if (e.target.closest('#btnInvSalvageDupes')) {
         const res = V.Inventory.salvageDuplicates();
-        if (!res.ok) {
-          V.toast(V.errorMessage(res.errorCode, res), 'error');
-          return;
+        if (res.ok) {
+          V.Audio.playSalvage();
+          toast(V.t('profile.salvaged', { amount: V.formatNumber(res.shards) }), 'ok');
+          renderInventoryPane();
+        } else {
+          toast(V.errorMessage(res.errorCode, res), 'warn');
         }
-        V.Audio.playSalvage();
-        V.toast(V.t('profile.salvaged', { amount: V.formatNumber(res.shards) }), 'ok');
-        renderInventory();
-      }, { durationMs: 950 });
-    }
+        return;
+      }
 
-    if ($('btnInvSellAll')) {
-      V.Fx.attachHoldButton($('btnInvSellAll'), () => {
+      if (e.target.closest('#btnInvSellAll')) {
         const res = V.Inventory.sellAllUnlocked();
-        if (!res.ok) {
-          V.toast(V.errorMessage(res.errorCode, res), 'error');
-          return;
+        if (res.ok) {
+          V.Audio.playSell();
+          toast(V.t('profile.sold', { amount: formatCurrencyMapPlain(res.received), currency: '' }).replace(/\s+\.$/, '.'), 'ok');
+          renderInventoryPane();
+        } else {
+          toast(V.errorMessage(res.errorCode, res), 'warn');
         }
-        V.Audio.playSell();
-        V.toast(V.t('profile.sold', { amount: formatCurrencyMapPlain(res.received, ''), currency: '' }).replace(/\s+\.$/, '.'), 'ok');
-        renderInventory();
-      }, { durationMs: 1350 });
-    }
+        return;
+      }
 
-    // Ekwipunek — delegacja akcji na kartach (kłódka, sprzedaż, salvage, podgląd szczegółów)
-    const invGrid = $('invGrid');
+      if (e.target.closest('#btnSaveApplyCode')) {
+        const area = document.getElementById('saveCodeArea');
+        const pass = document.getElementById('savePassInput');
+        const res = await V.State.importFromTxt(area ? area.value : '', pass ? pass.value : '');
+        if (res.ok) {
+          V.Audio.playRarityDrop('epic', 'standard');
+          toast(V.t('save.imported'), 'ok', 4200);
+          refreshAllViews();
+        } else {
+          V.Audio.playError();
+          toast(V.errorMessage(res.errorCode, res), 'error', 4200);
+        }
+        return;
+      }
+
+      if (e.target.closest('#btnResetAccount')) {
+        const res = await V.State.resetAccount();
+        if (res.ok) {
+          V.Audio.playError();
+          toast(V.t('save.resetDone'), 'warn', 4200);
+          refreshAllViews();
+        }
+      }
+    });
+
+    // Powrót z aktywnego modułu
+    const btnShopBack = document.getElementById('btnShopBack');
+    if (btnShopBack) btnShopBack.addEventListener('click', () => { V.Audio.playClick(); closeModule('shop'); });
+    const btnGamesBack = document.getElementById('btnGamesBack');
+    if (btnGamesBack) btnGamesBack.addEventListener('click', () => { V.Audio.playClick(); closeModule('games'); });
+
+    // Akcje w plecaku (delegacja)
+    const invGrid = document.getElementById('invGrid');
     if (invGrid) {
       invGrid.addEventListener('click', (e) => {
         const lockBtn = e.target.closest('[data-item-lock]');
         if (lockBtn) {
           e.stopPropagation();
           const res = V.Inventory.toggleLock(lockBtn.dataset.itemLock);
-          if (res.ok) V.Audio.playLock(res.locked);
+          if (res.ok) { V.Audio.playLock(res.locked); renderInventoryPane(); }
           return;
         }
-
         const sellBtn = e.target.closest('[data-item-sell]');
-        if (sellBtn) {
+        if (sellBtn && !sellBtn.disabled) {
           e.stopPropagation();
-          if (sellBtn.disabled) return;
           const res = V.Inventory.sellItem(sellBtn.dataset.itemSell);
           if (res.ok) {
             V.Audio.playSell();
-            V.toast(V.t('profile.sold', { amount: formatCurrencyMapPlain(res.received, ''), currency: '' }).replace(/\s+\.$/, '.'), 'ok');
+            toast(V.t('profile.sold', { amount: formatCurrencyMapPlain(res.received), currency: '' }).replace(/\s+\.$/, '.'), 'ok');
+            renderInventoryPane();
           } else {
-            V.toast(V.errorMessage(res.errorCode, res), 'error');
+            toast(V.errorMessage(res.errorCode, res), 'error');
           }
           return;
         }
-
-        const salvageBtn = e.target.closest('[data-item-salvage]');
-        if (salvageBtn) {
+        const salvBtn = e.target.closest('[data-item-salvage]');
+        if (salvBtn && !salvBtn.disabled) {
           e.stopPropagation();
-          if (salvageBtn.disabled) return;
-          const res = V.Inventory.salvageItem(salvageBtn.dataset.itemSalvage);
+          const res = V.Inventory.salvageItem(salvBtn.dataset.itemSalvage);
           if (res.ok) {
             V.Audio.playSalvage();
-            V.toast(V.t('profile.salvaged', { amount: V.formatNumber(res.shards) }), 'ok');
+            toast(V.t('profile.salvaged', { amount: V.formatNumber(res.shards) }), 'ok');
+            renderInventoryPane();
           } else {
-            V.toast(V.errorMessage(res.errorCode, res), 'error');
+            toast(V.errorMessage(res.errorCode, res), 'error');
           }
           return;
         }
-
-        const detailCard = e.target.closest('[data-item-detail]');
-        if (detailCard) {
-          openItemDetailModal(detailCard.dataset.itemDetail);
-        }
+        const card = e.target.closest('[data-item-detail]');
+        if (card) openItemDetailModal(card.dataset.itemDetail);
       });
     }
 
-    // Centrum Zapisu (.txt)
-    if ($('btnSaveExportTxt')) $('btnSaveExportTxt').addEventListener('click', handleExportTxt);
-    if ($('btnSaveCopyCode')) $('btnSaveCopyCode').addEventListener('click', handleCopySaveCode);
-
-    if ($('btnSaveImportTxt') && $('saveFileInput')) {
-      $('btnSaveImportTxt').addEventListener('click', () => {
+    // Inputy plecaka
+    const invSearch = document.getElementById('invSearch');
+    if (invSearch) {
+      invSearch.addEventListener('input', () => {
+        invFilters.search = invSearch.value;
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(renderInventoryPane, 130);
+      });
+    }
+    const invSort = document.getElementById('invSort');
+    if (invSort) {
+      invSort.addEventListener('change', () => {
+        invFilters.sort = invSort.value;
         V.Audio.playClick();
-        $('saveFileInput').value = '';
-        $('saveFileInput').click();
+        renderInventoryPane();
       });
-
-      $('saveFileInput').addEventListener('change', (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          const text = String(reader.result || '');
-          if ($('saveCodeArea')) $('saveCodeArea').value = text;
-          openImportConfirmModal(text);
-        };
-        reader.readAsText(file, 'utf-8');
+    }
+    const invFin = document.getElementById('invFinishFilter');
+    if (invFin) {
+      invFin.addEventListener('change', () => {
+        invFilters.finish = invFin.value;
+        V.Audio.playClick();
+        renderInventoryPane();
       });
     }
 
-    if ($('btnSaveApplyCode')) {
-      V.Fx.attachHoldButton($('btnSaveApplyCode'), async () => {
-        const raw = ($('saveCodeArea') && $('saveCodeArea').value) || '';
-        const pass = ($('savePassInput') && $('savePassInput').value) || '';
-        const header = V.Crypto.inspectSaveHeader(raw);
-        if (!header.valid) {
-          V.toast(V.t('save.invalid'), 'error');
-          return;
-        }
-        if (header.protectedWithPass && !pass.trim()) {
-          V.toast(V.t('ui.passNeedNotice'), 'warn');
-          if ($('savePassInput')) $('savePassInput').focus();
-          return;
-        }
-        await executeImportRaw(raw, pass);
-      }, { durationMs: 1100 });
-    }
-
-    if ($('btnResetAccount')) {
-      V.Fx.attachHoldButton($('btnResetAccount'), async () => {
-        const res = await V.State.resetAccount(true);
+    // Bank: odbiór bonusów
+    const btnH = document.getElementById('btnClaimHourly');
+    if (btnH) {
+      btnH.addEventListener('click', () => {
+        const res = V.Economy.claimHourly();
         if (res.ok) {
-          uiState.prevBalances = V.Economy.getAllBalances();
-          V.Audio.playForgeResult(false);
-          V.toast(V.t('save.resetDone'), 'warn');
-          renderAll();
+          V.Audio.playRarityDrop('uncommon', 'standard');
+          toast(V.t('bank.claimed', { reward: formatCurrencyMapPlain(res.rewards, '+') }), 'ok');
+          renderBank();
+          renderHud();
+        } else {
+          toast(V.errorMessage(res.errorCode, res), 'error');
         }
-      }, { durationMs: 1800 });
+      });
+    }
+
+    const btnD = document.getElementById('btnClaimDaily');
+    if (btnD) {
+      btnD.addEventListener('click', () => {
+        const res = V.Economy.claimDaily();
+        if (res.ok) {
+          V.Audio.playRarityDrop(res.isMilestone ? 'legendary' : 'rare', res.isMilestone ? 'gold' : 'standard');
+          if (res.isMilestone && V.Fx) V.Fx.celebrateRarity('legendary', 'gold', btnD);
+          toast(V.t('bank.claimed', { reward: formatCurrencyMapPlain(res.rewards, '+') }), 'ok');
+          renderBank();
+          renderHud();
+        } else {
+          toast(V.errorMessage(res.errorCode, res), 'error');
+        }
+      });
+    }
+
+    const btnB = document.getElementById('btnClaimBailout');
+    if (btnB) {
+      btnB.addEventListener('click', () => {
+        const res = V.Economy.claimBailout();
+        if (res.ok) {
+          V.Audio.playSell();
+          toast(V.t('bank.claimed', { reward: formatCurrencyMapPlain(res.rewards, '+') }), 'ok');
+          renderBank();
+          renderHud();
+        } else {
+          toast(V.errorMessage(res.errorCode, res), 'error');
+        }
+      });
+    }
+
+    // Centrum zapisu .TXT
+    const btnExp = document.getElementById('btnSaveExportTxt');
+    const btnImp = document.getElementById('btnSaveImportTxt');
+    const btnCopy = document.getElementById('btnSaveCopyCode');
+    const fileInp = document.getElementById('saveFileInput');
+    const passInp = document.getElementById('savePassInput');
+    const codeArea = document.getElementById('saveCodeArea');
+
+    if (btnExp) {
+      btnExp.addEventListener('click', async () => {
+        const res = await V.State.exportToTxt(passInp ? passInp.value : '');
+        if (!res.ok) {
+          toast(V.errorMessage(res.errorCode, res), 'error');
+          return;
+        }
+        if (codeArea) codeArea.value = res.text;
+        const blob = new Blob([res.text], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `mecepy-vault-save-rev${res.meta.rev}.txt`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        V.Audio.playClick();
+        toast(V.t('save.exported'), 'ok');
+      });
+    }
+
+    if (btnCopy) {
+      btnCopy.addEventListener('click', async () => {
+        const res = await V.State.exportToTxt(passInp ? passInp.value : '');
+        if (!res.ok) {
+          toast(V.errorMessage(res.errorCode, res), 'error');
+          return;
+        }
+        if (codeArea) codeArea.value = res.text;
+        try {
+          await navigator.clipboard.writeText(res.text);
+          toast(V.t('save.copied'), 'ok');
+        } catch (err) {
+          toast(V.t('save.exported'), 'info');
+        }
+      });
+    }
+
+    if (btnImp && fileInp) {
+      btnImp.addEventListener('click', () => fileInp.click());
+      fileInp.addEventListener('change', async () => {
+        const file = fileInp.files && fileInp.files[0];
+        fileInp.value = '';
+        if (!file) return;
+        const text = await file.text();
+        if (codeArea) codeArea.value = text;
+        const res = await V.State.importFromTxt(text, passInp ? passInp.value : '');
+        if (res.ok) {
+          V.Audio.playRarityDrop('epic', 'standard');
+          toast(V.t('save.imported'), 'ok', 4200);
+          refreshAllViews();
+        } else {
+          V.Audio.playError();
+          toast(V.errorMessage(res.errorCode, res), 'error', 4200);
+        }
+      });
     }
 
     // Ustawienia
-    document.querySelectorAll('[data-anim-opt]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        V.State.updateSettings({ animLevel: btn.dataset.animOpt });
-        V.Audio.playToggle(btn.dataset.animOpt !== 'off');
-        renderSettings();
-      });
-    });
-
-    if ($('setSoundMaster')) {
-      $('setSoundMaster').addEventListener('input', (e) => {
-        const pct = Math.max(0, Math.min(100, Number(e.target.value) || 0));
-        if ($('setSoundMasterVal')) $('setSoundMasterVal').textContent = `${pct}%`;
-        V.State.updateSettings({ soundMaster: pct / 100 });
-      });
-      $('setSoundMaster').addEventListener('change', () => {
-        V.Audio.playCoin();
+    const setThemeSync = document.getElementById('setThemeSync');
+    if (setThemeSync) {
+      setThemeSync.addEventListener('change', () => {
+        V.State.updateSettings({ themeSync: setThemeSync.checked });
+        V.Audio.playToggle(setThemeSync.checked);
       });
     }
-
-    if ($('setSoundUi')) {
-      $('setSoundUi').addEventListener('change', (e) => {
-        V.State.updateSettings({ soundUi: e.target.checked });
-        if (e.target.checked) V.Audio.playToggle(true);
+    const setFastOpen = document.getElementById('setFastOpen');
+    if (setFastOpen) {
+      setFastOpen.addEventListener('change', () => {
+        V.State.updateSettings({ fastOpen: setFastOpen.checked });
+        V.Audio.playToggle(setFastOpen.checked);
       });
     }
-
-    if ($('setSoundGames')) {
-      $('setSoundGames').addEventListener('change', (e) => {
-        V.State.updateSettings({ soundGames: e.target.checked });
-        if (e.target.checked) V.Audio.playCoin();
+    const setSoundMaster = document.getElementById('setSoundMaster');
+    if (setSoundMaster) {
+      setSoundMaster.addEventListener('input', () => {
+        const v = Math.max(0, Math.min(100, Number(setSoundMaster.value) || 0));
+        const lbl = document.getElementById('setSoundMasterVal');
+        if (lbl) lbl.textContent = `${v}%`;
+        V.State.updateSettings({ soundMaster: v / 100 });
+        if (V.Audio && V.Audio.applySettings) V.Audio.applySettings(V.State.getState().settings);
       });
     }
-
-    if ($('setThemeSync')) {
-      $('setThemeSync').addEventListener('change', (e) => {
-        V.State.updateSettings({ themeSync: e.target.checked });
-        V.Audio.playToggle(e.target.checked);
+    const setSoundUi = document.getElementById('setSoundUi');
+    if (setSoundUi) {
+      setSoundUi.addEventListener('change', () => {
+        V.State.updateSettings({ soundUi: setSoundUi.checked });
+        if (V.Audio && V.Audio.applySettings) V.Audio.applySettings(V.State.getState().settings);
       });
     }
-
-    if ($('setFastOpen')) {
-      $('setFastOpen').addEventListener('change', (e) => {
-        V.State.updateSettings({ fastOpen: e.target.checked });
-        V.Audio.playToggle(e.target.checked);
+    const setSoundGames = document.getElementById('setSoundGames');
+    if (setSoundGames) {
+      setSoundGames.addEventListener('change', () => {
+        V.State.updateSettings({ soundGames: setSoundGames.checked });
+        if (V.Audio && V.Audio.applySettings) V.Audio.applySettings(V.State.getState().settings);
       });
     }
 
     // Modale
-    if ($('btnWelcomeAccept')) {
-      $('btnWelcomeAccept').addEventListener('click', () => {
-        V.Audio.unlock();
-        V.Audio.playBonus();
-        V.State.markWelcomeAccepted();
-        const modal = $('welcomeModal');
-        if (modal) modal.classList.remove('open');
-        syncModalBodyLock();
+    const btnCloseDetail = document.getElementById('btnCloseDetailModal');
+    const detailModal = document.getElementById('detailModal');
+    if (btnCloseDetail) btnCloseDetail.addEventListener('click', closeDetailModal);
+    if (detailModal) {
+      detailModal.addEventListener('click', (e) => {
+        if (e.target === detailModal) closeDetailModal();
       });
     }
 
-    if ($('btnTakeOverTab')) {
-      $('btnTakeOverTab').addEventListener('click', async () => {
-        await V.State.takeOverSession();
-        uiState.prevBalances = V.Economy.getAllBalances();
-        syncMultiTabModal(false);
+    const btnWelcomeAccept = document.getElementById('btnWelcomeAccept');
+    if (btnWelcomeAccept) {
+      btnWelcomeAccept.addEventListener('click', () => {
+        V.State.updateSettings({ welcomeAccepted: true });
+        const m = document.getElementById('welcomeModal');
+        if (m) m.classList.remove('open');
         V.Audio.playClick();
-        renderAll();
       });
     }
 
-    if ($('btnCloseDetailModal')) {
-      $('btnCloseDetailModal').addEventListener('click', closeDetailModal);
-    }
-
-    if ($('detailModal')) {
-      $('detailModal').addEventListener('click', (e) => {
-        if (e.target === $('detailModal')) closeDetailModal();
+    const btnTakeOver = document.getElementById('btnTakeOverTab');
+    if (btnTakeOver) {
+      btnTakeOver.addEventListener('click', async () => {
+        await V.State.takeOverTab();
+        const m = document.getElementById('multiTabModal');
+        if (m) m.classList.remove('open');
+        refreshAllViews();
       });
     }
-
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closeDetailModal();
-    });
   }
 
-  function bindEngineEvents() {
-    V.on('economy:balance', ({ deltas }) => {
-      renderHud({ animate: true });
-      // Unoszące się delty nad pigułkami walut w HUD
-      Object.keys(deltas || {}).forEach((code) => {
-        const diff = deltas[code];
-        if (!diff) return;
-        const pill = document.querySelector(`.v-cur-pill[data-currency="${code}"]`);
-        if (pill && !pill.classList.contains('is-hidden')) {
-          const sign = diff > 0 ? '+' : '';
-          const col = diff > 0 ? '#34d399' : '#f87171';
-          V.Fx.spawnFloatingDelta(pill, `${sign}${V.formatNumber(diff)} ${V.t(`currency.${code}.short`)}`, col);
+  function refreshAllViews() {
+    renderHud();
+    if (currentView === 'shop') renderHub('shop');
+    else if (currentView === 'games') renderHub('games');
+    else if (currentView === 'forge') renderForge();
+    else if (currentView === 'bank') renderBank();
+    else if (currentView === 'profile') renderProfile();
+    else if (currentView === 'settings') renderSettings();
+  }
+
+  function init(vaultApi) {
+    V = vaultApi;
+
+    injectHudCurrencyGuideButton();
+    bindHoldToConfirm();
+    bindHelpAndLongPress();
+    bindGlobalUiEvents();
+
+    // Ekran powitalny (tylko przy pierwszym wejściu)
+    const s = V.State.getState();
+    if (s && s.settings && !s.settings.welcomeAccepted) {
+      const wm = document.getElementById('welcomeModal');
+      if (wm) wm.classList.add('open');
+    }
+
+    V.on('state:change', () => {
+      renderHud();
+      if (currentView === 'profile') renderProfile();
+      else if (currentView === 'bank') renderBank();
+      else if (currentView === 'forge') renderForge();
+    });
+
+    V.on('economy:balance', () => {
+      renderHud();
+      if (currentView === 'forge') renderForge();
+    });
+
+    V.on('economy:levelup', ({ level, rewardMc }) => {
+      V.Audio.playRarityDrop('epic', 'gold');
+      toast(`${V.t('app.levelFull', { lvl: level })} (+${V.formatNumber(rewardMc)} MC)`, 'ok', 4200);
+    });
+
+    V.on('tab:locked', () => {
+      const m = document.getElementById('multiTabModal');
+      if (m) m.classList.add('open');
+    });
+
+    V.on('game:registered', (mod) => {
+      if (mod && mod.category === currentView && !activeModule[currentView]) {
+        renderHub(currentView);
+      }
+    });
+
+    V.I18n.onChange(() => {
+      // Odświeżenie etykiet sortowania w plecaku po zmianie języka
+      const sortSel = document.getElementById('invSort');
+      if (sortSel) delete sortSel.dataset.v2Upgraded;
+      const adv = document.getElementById('invAdvancedBar');
+      if (adv) adv.remove();
+
+      refreshAllViews();
+      ['shop', 'games'].forEach((cat) => {
+        if (activeModule[cat] && typeof activeModule[cat].onLangChange === 'function') {
+          activeModule[cat].onLangChange();
         }
       });
-
-      if (uiState.view === 'forge') renderForge();
-      if (uiState.view === 'profile' && uiState.profileTab === 'overview') renderProfileOverview();
     });
 
-    V.on('state:change', ({ reason }) => {
-      if (reason === 'inventory_lock' || reason === 'inventory_sell' || reason === 'inventory_salvage' || reason === 'inventory_add') {
-        renderHud({ animate: false });
-        if (uiState.view === 'profile') renderProfileActivePane();
-      } else if (reason === 'settings') {
-        renderSettings();
-        renderSeasonBadge();
-      } else if (reason === 'session') {
-        if (uiState.view === 'shop' && !uiState.activeModule.shop) renderHub('shop');
-        if (uiState.view === 'games' && !uiState.activeModule.games) renderHub('games');
-      }
-    });
+    // Odświeżanie timerów w Banku i kropki HUD co 1 s
+    clearInterval(bankInterval);
+    bankInterval = setInterval(() => {
+      if (document.hidden) return;
+      renderHud();
+      if (currentView === 'bank') renderBank();
+    }, 1000);
 
-    V.on('timer:tick', ({ rewards }) => {
-      const bonusBtn = $('btnHudBonus');
-      const bonusText = $('hudBonusText');
-      const navBankPill = $('navBankPill');
-      const bnavBankBtn = $('bnavBankBtn');
-
-      if (bonusBtn) bonusBtn.classList.toggle('has-alert', rewards.anyReady);
-      if (bonusText) bonusText.textContent = rewards.anyReady ? V.t('ui.hudBonusReady') : V.t('nav.bank');
-      if (navBankPill) {
-        navBankPill.style.display = rewards.anyReady ? 'inline-flex' : 'none';
-        navBankPill.classList.toggle('is-ok', rewards.anyReady);
-      }
-      if (bnavBankBtn) bnavBankBtn.classList.toggle('has-alert', rewards.anyReady);
-
-      if (uiState.view === 'bank') {
-        renderBank(rewards);
-      }
-    });
-
-    V.on('lang:change', () => {
-      renderAll();
-    });
-
-    V.on('theme:change', () => {
-      renderHud({ animate: false });
-      if (uiState.view === 'bank') renderBank();
-    });
-
-    V.on('tab:lock', ({ locked }) => {
-      syncMultiTabModal(locked);
-    });
-
-    V.on('game:registered', ({ game }) => {
-      if (game && game.category && !uiState.activeModule[game.category]) {
-        renderHub(game.category);
-      }
-    });
+    refreshAllViews();
   }
 
-  // =========================================================================
-  // 11. BOOTSTRAP INTERFEJSU
-  // =========================================================================
-  async function boot() {
-    V = window.MecepyVault;
-    if (!V) return;
-
-    // Rejestracja słownika UI przed inicjalizacją
-    Object.keys(UI_EXTRA_DICT).forEach((lang) => {
-      V.I18n.registerDict(lang, UI_EXTRA_DICT[lang]);
-    });
-
-    // Publiczne API UI dla modułów gier (Etap 3–5)
-    V.UI = {
-      renderItemCard,
-      formatCurrencyInline,
-      formatCurrencyMap,
-      formatCurrencyMapPlain,
-      openDetailModal,
-      closeDetailModal,
-      openItemDetailModal,
-      openOddsModal,
-      switchView,
-      openGame,
-      closeGame,
-      renderAll
-    };
-
-    try {
-      await V.init();
-    } catch (e) {
-      return;
-    }
-
-    uiState.prevBalances = V.Economy.getAllBalances();
-    initSpaceBackground();
-    bindDomEvents();
-    bindEngineEvents();
-
-    V.I18n.applyDOM(document);
-    renderAll();
-    showWelcomeIfNeeded();
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', boot);
-  } else {
-    boot();
-  }
+  window.VaultUI = Object.freeze({
+    init,
+    toast,
+    switchView,
+    openModule,
+    closeModule,
+    renderItemCard,
+    openItemDetailModal,
+    openOddsModal,
+    openCurrencyGuideModal,
+    formatCurrencyInline,
+    formatCurrencyMapPlain,
+    formatCurrencyMapHtml
+  });
 })();
