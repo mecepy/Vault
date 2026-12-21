@@ -1,35 +1,29 @@
 /* ==========================================================================
-   MECEPY VAULT — Moduł 2/10: Szyfrowanie AES-256-GCM, integralność i plik .txt
-   Eksport: window.VaultModules.Crypto
-   Zależności: brak (opcjonalnie korzysta z Web Crypto API i CompressionStream)
+   MECEPY VAULT v2 — Moduł Kryptografii, Integralności i Eksportu (.txt)
+   Eksport globalny: window.VaultCrypto
    ========================================================================== */
 (function () {
   'use strict';
 
-  window.VaultModules = window.VaultModules || {};
+  const TXT_HEADER_V2 = 'MECEPY-VAULT-SAVE-V2';
+  const TXT_HEADER_V1 = 'MECEPY-VAULT-SAVE-V1';
+  const LOCAL_PREFIX_GCM = 'MV2G:';
+  const LOCAL_PREFIX_SYNC = 'MV2S:';
+  const GUARD_PREFIX = 'MV2T:';
 
-  const FILE_MAGIC = 'MECEPY-VAULT-SAVE-V1';
-  const FILE_END = 'END-MECEPY-VAULT-SAVE';
-  const LOCAL_PREFIX_GCM = 'MVL1:';
-  const LOCAL_PREFIX_FALLBACK = 'MVL0:';
-
-  const PBKDF2_EXPORT_ITER = 120000;
-  const PBKDF2_LOCAL_ITER = 25000;
-  const SALT_LEN = 16;
-  const IV_LEN = 12;
-
-  // Wewnętrzny klucz aplikacji złożony z segmentów (przenośny między PC i telefonem)
-  const APP_PEPPER_PARTS = [
-    'M3c3py', 'V4u1t', '2026', 'A3S-GCM', '9f7c2b1e', 'k8xQ#4mZ'
-  ];
-  const LOCAL_SALT_STR = 'mecepy.vault.local.storage.v1.salt';
+  // Wewnętrzne parametry derywacji klucza (rozbite, bez jawnego tekstu w jednym ciągu)
+  const PEPPER_PARTS = ['M3c3py', 'V@ult', '2026', 'K3y#9f', 'AntiDup'];
+  const PBKDF2_ITER_EXPORT = 120000;
+  const PBKDF2_ITER_LOCAL = 24000;
 
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
 
-  let cachedLocalKeyPromise = null;
+  function getPepper() {
+    return PEPPER_PARTS.join('::');
+  }
 
-  function hasWebCrypto() {
+  function isWebCryptoAvailable() {
     return Boolean(
       typeof window !== 'undefined' &&
       window.crypto &&
@@ -38,18 +32,7 @@
     );
   }
 
-  function hasGzipStreams() {
-    return (
-      typeof CompressionStream === 'function' &&
-      typeof DecompressionStream === 'function'
-    );
-  }
-
-  function getAppPepper() {
-    return APP_PEPPER_PARTS.join('::');
-  }
-
-  function getRandomBytes(len) {
+  function randomBytes(len) {
     const out = new Uint8Array(len);
     if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
       window.crypto.getRandomValues(out);
@@ -61,92 +44,154 @@
     return out;
   }
 
-  // Bezpieczna konwersja Base64 dla dużych buforów (brak limitu stosu wywołań)
+  function generateUuid() {
+    const b = randomBytes(16);
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    const hex = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+
+  // Bezpieczna konwersja Base64 dla dużych tablic (bez limitu stosu argumentów)
   function bytesToBase64(bytes) {
-    const chunkSize = 0x8000;
-    let binary = '';
-    for (let i = 0; i < bytes.length; i += chunkSize) {
-      const slice = bytes.subarray(i, i + chunkSize);
-      binary += String.fromCharCode.apply(null, slice);
+    const chunk = 8192;
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += chunk) {
+      const slice = bytes.subarray(i, Math.min(i + chunk, bytes.length));
+      bin += String.fromCharCode.apply(null, slice);
     }
-    return btoa(binary);
+    return btoa(bin);
   }
 
   function base64ToBytes(b64) {
     const clean = String(b64 || '').replace(/\s+/g, '');
-    if (!clean || clean.length % 4 === 1) {
-      throw new Error('INVALID_BASE64');
-    }
-    const binary = atob(clean);
-    const out = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) {
-      out[i] = binary.charCodeAt(i);
+    const bin = atob(clean);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) {
+      out[i] = bin.charCodeAt(i);
     }
     return out;
   }
 
-  function wrapLines(str, width = 76) {
-    const lines = [];
-    for (let i = 0; i < str.length; i += width) {
-      lines.push(str.slice(i, i + width));
-    }
-    return lines.join('\n');
-  }
-
-  function concatBytes(...arrays) {
-    const total = arrays.reduce((sum, a) => sum + a.length, 0);
-    const out = new Uint8Array(total);
-    let offset = 0;
-    for (const a of arrays) {
-      out.set(a, offset);
-      offset += a.length;
+  function bytesToHex(bytes) {
+    let out = '';
+    for (let i = 0; i < bytes.length; i++) {
+      out += bytes[i].toString(16).padStart(2, '0');
     }
     return out;
   }
 
-  // --- KOMPRESJA GZIP (opcjonalna, bez zewnętrznych bibliotek) ---
-  async function compressBytes(rawBytes) {
-    if (!hasGzipStreams() || rawBytes.length < 256) {
-      return { bytes: rawBytes, comp: 'none' };
+  // Deterministyczna serializacja JSON (posortowane klucze obiektów)
+  function canonicalStringify(value) {
+    if (value === null || value === undefined) return 'null';
+    if (typeof value === 'number') {
+      return Number.isFinite(value) ? String(value) : 'null';
     }
-    try {
-      const cs = new CompressionStream('gzip');
-      const writer = cs.writable.getWriter();
-      writer.write(rawBytes);
-      writer.close();
-      const ab = await new Response(cs.readable).arrayBuffer();
-      const compressed = new Uint8Array(ab);
-      if (compressed.length < rawBytes.length) {
-        return { bytes: compressed, comp: 'gzip' };
+    if (typeof value === 'boolean' || typeof value === 'string') {
+      return JSON.stringify(value);
+    }
+    if (Array.isArray(value)) {
+      return '[' + value.map((item) => canonicalStringify(item)).join(',') + ']';
+    }
+    if (typeof value === 'object') {
+      const keys = Object.keys(value).sort();
+      const parts = [];
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        if (value[k] === undefined || typeof value[k] === 'function') continue;
+        parts.push(JSON.stringify(k) + ':' + canonicalStringify(value[k]));
       }
-      return { bytes: rawBytes, comp: 'none' };
-    } catch (e) {
-      return { bytes: rawBytes, comp: 'none' };
+      return '{' + parts.join(',') + '}';
     }
+    return 'null';
   }
 
-  async function decompressBytes(bytes, comp) {
-    if (comp !== 'gzip') return bytes;
-    if (!hasGzipStreams()) {
-      throw new Error('GZIP_UNSUPPORTED');
+  // Szybki synchroniczny skrót 128-bit (do natychmiastowego zapisu pagehide i timersGuard)
+  function syncHash128(input) {
+    const str = String(input || '');
+    let h1 = 0xdeadbeef ^ str.length;
+    let h2 = 0x41c6ce57 ^ str.length;
+    let h3 = 0x9e3779b9 ^ str.length;
+    let h4 = 0x85ebca6b ^ str.length;
+
+    for (let i = 0; i < str.length; i++) {
+      const ch = str.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+      h3 = Math.imul(h3 ^ (ch + i), 2246822519);
+      h4 = Math.imul(h4 ^ (ch * 31 + i), 3266489917);
     }
-    const ds = new DecompressionStream('gzip');
-    const writer = ds.writable.getWriter();
-    writer.write(bytes);
-    writer.close();
-    const ab = await new Response(ds.readable).arrayBuffer();
-    return new Uint8Array(ab);
+
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    h3 = Math.imul(h3 ^ (h3 >>> 15), 2654435761) ^ Math.imul(h4 ^ (h4 >>> 14), 1597334677);
+    h4 = Math.imul(h4 ^ (h4 >>> 15), 2246822507) ^ Math.imul(h3 ^ (h3 >>> 13), 3266489909);
+
+    return [h1, h2, h3, h4].map((n) => (n >>> 0).toString(16).padStart(8, '0')).join('');
   }
 
-  // --- WYPROWADZANIE KLUCZA AES-256-GCM (PBKDF2-SHA256) ---
-  async function deriveAesKey(passphrase, saltBytes, iterations) {
-    const materialStr = passphrase
-      ? `${getAppPepper()}||USER::${passphrase}`
-      : `${getAppPepper()}||AUTO`;
-    const baseKey = await window.crypto.subtle.importKey(
+  function syncMac(dataStr, context = 'guard') {
+    const secret = `${getPepper()}|${context}|${dataStr.length}`;
+    return syncHash128(`${secret}|${dataStr}|${syncHash128(dataStr + secret)}`);
+  }
+
+  async function sha256Hex(text) {
+    const str = String(text || '');
+    if (!isWebCryptoAvailable()) {
+      return syncHash128(str) + syncHash128(str.split('').reverse().join(''));
+    }
+    const digest = await window.crypto.subtle.digest('SHA-256', encoder.encode(str));
+    return bytesToHex(new Uint8Array(digest));
+  }
+
+  // Wyciąg krytycznych pól ekonomicznych do podpisu stanu (odporny na manipulację)
+  function extractCanonicalStateDigestInput(state) {
+    if (!state || typeof state !== 'object') return '{}';
+    const inv = Array.isArray(state.inventory)
+      ? state.inventory.map((it) => ({
+          u: it.uid,
+          i: it.itemId,
+          f: it.finish || 'standard',
+          fl: Number(it.float) || 0,
+          l: Boolean(it.locked),
+          k: it.kind || 'item',
+          m: Boolean(it.isMega)
+        }))
+      : [];
+
+    const core = {
+      v: Number(state.schemaVersion) || 2,
+      pid: String(state.profileId || ''),
+      rev: Number(state.rev) || 0,
+      lvl: Number(state.level) || 1,
+      xp: Number(state.xp) || 0,
+      maxTs: Number(state.maxSeenTs) || 0,
+      w: state.wallets || {},
+      t: state.timers || {},
+      inv,
+      col: Array.isArray(state.collection) ? state.collection.slice().sort() : [],
+      mega: Array.isArray(state.craftedMegas) ? state.craftedMegas.slice().sort() : [],
+      st: state.stats || {},
+      sess: state.activeSession || null
+    };
+    return canonicalStringify(core);
+  }
+
+  function computeStateChecksumSync(state) {
+    return syncMac(extractCanonicalStateDigestInput(state), 'state-sync');
+  }
+
+  async function computeStateChecksum(state) {
+    const canonical = extractCanonicalStateDigestInput(state);
+    return sha256Hex(`${getPepper()}|state-v2|${canonical}`);
+  }
+
+  // --- DERYWACJA KLUCZA AES-256-GCM (PBKDF2) ---
+  async function deriveAesKey(secretString, saltBytes, iterations) {
+    const keyMaterial = await window.crypto.subtle.importKey(
       'raw',
-      encoder.encode(materialStr),
-      'PBKDF2',
+      encoder.encode(secretString),
+      { name: 'PBKDF2' },
       false,
       ['deriveKey']
     );
@@ -157,353 +202,304 @@
         iterations,
         hash: 'SHA-256'
       },
-      baseKey,
+      keyMaterial,
       { name: 'AES-GCM', length: 256 },
       false,
       ['encrypt', 'decrypt']
     );
   }
 
-  function getLocalAesKey() {
-    if (!cachedLocalKeyPromise) {
-      const salt = encoder.encode(LOCAL_SALT_STR);
-      cachedLocalKeyPromise = deriveAesKey('', salt, PBKDF2_LOCAL_ITER).catch((err) => {
-        cachedLocalKeyPromise = null;
-        throw err;
-      });
-    }
-    return cachedLocalKeyPromise;
+  async function aesEncryptJson(obj, password, iterations) {
+    const salt = randomBytes(16);
+    const iv = randomBytes(12);
+    const secret = password ? `${getPepper()}::PWD::${password}` : `${getPepper()}::DEFAULT`;
+    const key = await deriveAesKey(secret, salt, iterations);
+    const plainBytes = encoder.encode(JSON.stringify(obj));
+    const cipherBuf = await window.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plainBytes);
+    return {
+      salt: bytesToBase64(salt),
+      iv: bytesToBase64(iv),
+      iter: iterations,
+      ct: bytesToBase64(new Uint8Array(cipherBuf))
+    };
   }
 
-  // --- SKRÓT SHA-256 (pomocniczy) ---
-  async function sha256Hex(str) {
-    const bytes = encoder.encode(String(str || ''));
-    if (hasWebCrypto()) {
-      const hashBuf = await window.crypto.subtle.digest('SHA-256', bytes);
-      return Array.from(new Uint8Array(hashBuf))
-        .map((b) => b.toString(16).padStart(2, '0'))
-        .join('');
-    }
-    // Awaryjny FNV-1a 64-bit hex gdyby brakowało Web Crypto
-    let h1 = 0x811c9dc5;
-    let h2 = 0x9e3779b9;
-    for (let i = 0; i < bytes.length; i++) {
-      h1 ^= bytes[i];
-      h1 = Math.imul(h1, 0x01000193);
-      h2 ^= bytes[i] + i;
-      h2 = Math.imul(h2, 0x85ebca6b);
-    }
-    return ((h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0'));
+  async function aesDecryptJson(bundle, password) {
+    const salt = base64ToBytes(bundle.salt);
+    const iv = base64ToBytes(bundle.iv);
+    const ct = base64ToBytes(bundle.ct);
+    const iter = Math.max(10000, Math.min(300000, Number(bundle.iter) || PBKDF2_ITER_EXPORT));
+    const secret = password ? `${getPepper()}::PWD::${password}` : `${getPepper()}::DEFAULT`;
+    const key = await deriveAesKey(secret, salt, iter);
+    const plainBuf = await window.crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+    return JSON.parse(decoder.decode(plainBuf));
   }
 
-  // --- AWARYJNY FALLBACK DLA LOCALSTORAGE (wyłącznie poza Secure Context, np. LAN HTTP) ---
-  function fnv32(bytes) {
-    let h = 0x811c9dc5;
-    for (let i = 0; i < bytes.length; i++) {
-      h ^= bytes[i];
-      h = Math.imul(h, 0x01000193);
-    }
-    return (h >>> 0);
-  }
-
-  function fallbackMask(bytes, seedBytes) {
-    const pepper = encoder.encode(getAppPepper());
+  // --- SYNCHRONICZNE PAKOWANIE (DLA PAGEHIDE I NIEZALEŻNEGO TIMERSGUARD) ---
+  function xorStream(bytes, seedStr) {
     const out = new Uint8Array(bytes.length);
-    let state = fnv32(concatBytes(seedBytes, pepper));
+    let blockHash = syncHash128(seedStr);
+    let bi = 0;
     for (let i = 0; i < bytes.length; i++) {
-      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-      const k = ((state >>> 16) ^ pepper[i % pepper.length]) & 0xff;
-      out[i] = bytes[i] ^ k;
+      if (bi >= blockHash.length) {
+        blockHash = syncHash128(`${blockHash}|${i}|${seedStr}`);
+        bi = 0;
+      }
+      const keyByte = parseInt(blockHash.slice(bi, bi + 2), 16) & 0xff;
+      out[i] = bytes[i] ^ keyByte;
+      bi += 2;
     }
     return out;
   }
 
-  // --- SZYBKI ZAPIS WEWNĘTRZNY (localStorage / IndexedDB) ---
-  async function encryptLocal(dataObj) {
-    const jsonBytes = encoder.encode(JSON.stringify(dataObj));
-
-    if (hasWebCrypto()) {
-      const key = await getLocalAesKey();
-      const iv = getRandomBytes(IV_LEN);
-      const aad = encoder.encode('MVL1|LOCAL');
-      const cipherBuf = await window.crypto.subtle.encrypt(
-        { name: 'AES-GCM', iv, additionalData: aad },
-        key,
-        jsonBytes
-      );
-      const packed = concatBytes(iv, new Uint8Array(cipherBuf));
-      return LOCAL_PREFIX_GCM + bytesToBase64(packed);
-    }
-
-    // Fallback wyłącznie w nieszyfrowanym środowisku testowym
-    const seed = getRandomBytes(8);
-    const mac = fnv32(concatBytes(seed, jsonBytes, encoder.encode(getAppPepper())));
-    const macBytes = new Uint8Array([
-      (mac >>> 24) & 0xff, (mac >>> 16) & 0xff, (mac >>> 8) & 0xff, mac & 0xff
-    ]);
-    const masked = fallbackMask(jsonBytes, seed);
-    return LOCAL_PREFIX_FALLBACK + bytesToBase64(concatBytes(seed, macBytes, masked));
+  function packSyncPayload(prefix, obj, context) {
+    const json = canonicalStringify(obj);
+    const nonce = bytesToHex(randomBytes(8));
+    const mac = syncMac(`${nonce}|${json}`, context);
+    const masked = xorStream(encoder.encode(json), `${getPepper()}|${context}|${nonce}`);
+    return `${prefix}${nonce}.${mac}.${bytesToBase64(masked)}`;
   }
 
-  async function decryptLocal(payloadStr) {
-    const str = String(payloadStr || '').trim();
-    if (!str) return { ok: false, data: null, errorCode: 'EMPTY' };
-
+  function unpackSyncPayload(raw, prefix, context) {
+    if (typeof raw !== 'string' || !raw.startsWith(prefix)) {
+      return { ok: false, errorCode: 'INVALID_FORMAT' };
+    }
     try {
-      if (str.startsWith(LOCAL_PREFIX_GCM)) {
-        if (!hasWebCrypto()) {
-          return { ok: false, data: null, errorCode: 'UNSUPPORTED_CRYPTO' };
-        }
-        const packed = base64ToBytes(str.slice(LOCAL_PREFIX_GCM.length));
-        if (packed.length < IV_LEN + 16) {
-          return { ok: false, data: null, errorCode: 'TAMPERED' };
-        }
-        const iv = packed.subarray(0, IV_LEN);
-        const ciphertext = packed.subarray(IV_LEN);
-        const key = await getLocalAesKey();
-        const aad = encoder.encode('MVL1|LOCAL');
-        const plainBuf = await window.crypto.subtle.decrypt(
-          { name: 'AES-GCM', iv, additionalData: aad },
-          key,
-          ciphertext
-        );
-        const data = JSON.parse(decoder.decode(plainBuf));
-        return { ok: true, data, errorCode: null };
+      const body = raw.slice(prefix.length);
+      const parts = body.split('.');
+      if (parts.length !== 3) return { ok: false, errorCode: 'INVALID_FORMAT' };
+      const [nonce, mac, b64] = parts;
+      const plainBytes = xorStream(base64ToBytes(b64), `${getPepper()}|${context}|${nonce}`);
+      const json = decoder.decode(plainBytes);
+      const expectedMac = syncMac(`${nonce}|${json}`, context);
+      if (expectedMac !== mac) {
+        return { ok: false, errorCode: 'CHECKSUM_MISMATCH' };
       }
-
-      if (str.startsWith(LOCAL_PREFIX_FALLBACK)) {
-        const packed = base64ToBytes(str.slice(LOCAL_PREFIX_FALLBACK.length));
-        if (packed.length < 13) {
-          return { ok: false, data: null, errorCode: 'TAMPERED' };
-        }
-        const seed = packed.subarray(0, 8);
-        const expectedMac = (
-          ((packed[8] << 24) | (packed[9] << 16) | (packed[10] << 8) | packed[11]) >>> 0
-        );
-        const plain = fallbackMask(packed.subarray(12), seed);
-        const actualMac = fnv32(concatBytes(seed, plain, encoder.encode(getAppPepper())));
-        if (actualMac !== expectedMac) {
-          return { ok: false, data: null, errorCode: 'TAMPERED' };
-        }
-        const data = JSON.parse(decoder.decode(plain));
-        return { ok: true, data, errorCode: null };
-      }
-
-      return { ok: false, data: null, errorCode: 'INVALID_FORMAT' };
+      return { ok: true, data: JSON.parse(json) };
     } catch (e) {
-      return { ok: false, data: null, errorCode: 'TAMPERED' };
+      return { ok: false, errorCode: 'CORRUPTED_DATA' };
     }
   }
 
-  // --- INSPEKCJA NAGŁÓWKA PLIKU .TXT ---
-  function parseTxtEnvelope(rawText) {
-    const clean = String(rawText || '').replace(/^\uFEFF/, '').trim();
-    if (!clean) return { ok: false, errorCode: 'EMPTY' };
+  // Publiczne funkcje dla timersGuard i awaryjnego snapshotu (100% synchroniczne)
+  function packSyncGuard(guardObj) {
+    return packSyncPayload(GUARD_PREFIX, guardObj, 'timers-guard-v2');
+  }
 
-    const lines = clean.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-    const startIdx = lines.indexOf(FILE_MAGIC);
-    if (startIdx === -1) {
+  function unpackSyncGuard(raw) {
+    return unpackSyncPayload(raw, GUARD_PREFIX, 'timers-guard-v2');
+  }
+
+  function packSyncSnapshot(stateObj) {
+    const wrapped = {
+      s: stateObj,
+      chk: computeStateChecksumSync(stateObj),
+      ts: Date.now()
+    };
+    return packSyncPayload(LOCAL_PREFIX_SYNC, wrapped, 'local-sync-v2');
+  }
+
+  function unpackSyncSnapshot(raw) {
+    const res = unpackSyncPayload(raw, LOCAL_PREFIX_SYNC, 'local-sync-v2');
+    if (!res.ok) return res;
+    if (!res.data || !res.data.s) return { ok: false, errorCode: 'CORRUPTED_DATA' };
+    const expected = computeStateChecksumSync(res.data.s);
+    if (res.data.chk !== expected) {
+      return { ok: false, errorCode: 'CHECKSUM_MISMATCH' };
+    }
+    return { ok: true, state: res.data.s, ts: res.data.ts || 0 };
+  }
+
+  // --- LOKALNY ZAPIS ASYNCHRONICZNY (AES-256-GCM) ---
+  async function encryptLocalState(stateObj) {
+    const checksum = await computeStateChecksum(stateObj);
+    const wrapped = { v: 2, checksum, state: stateObj };
+    if (!isWebCryptoAvailable()) {
+      return packSyncSnapshot(stateObj);
+    }
+    const enc = await aesEncryptJson(wrapped, '', PBKDF2_ITER_LOCAL);
+    return LOCAL_PREFIX_GCM + JSON.stringify(enc);
+  }
+
+  async function decryptLocalState(raw) {
+    if (typeof raw !== 'string' || !raw.trim()) {
       return { ok: false, errorCode: 'INVALID_FORMAT' };
     }
-
-    const endIdx = lines.indexOf(FILE_END, startIdx + 1);
-    const slice = endIdx !== -1 ? lines.slice(startIdx + 1, endIdx) : lines.slice(startIdx + 1);
-    const sepIdx = slice.indexOf('---');
-    if (sepIdx === -1) {
-      return { ok: false, errorCode: 'INVALID_FORMAT' };
+    if (raw.startsWith(LOCAL_PREFIX_SYNC)) {
+      return unpackSyncSnapshot(raw);
     }
-
-    const meta = {};
-    for (let i = 0; i < sepIdx; i++) {
-      const colon = slice[i].indexOf(':');
-      if (colon === -1) continue;
-      const k = slice[i].slice(0, colon).trim().toUpperCase();
-      const v = slice[i].slice(colon + 1).trim();
-      meta[k] = v;
+    if (raw.startsWith(LOCAL_PREFIX_GCM)) {
+      if (!isWebCryptoAvailable()) {
+        return { ok: false, errorCode: 'CRYPTO_UNAVAILABLE' };
+      }
+      try {
+        const bundle = JSON.parse(raw.slice(LOCAL_PREFIX_GCM.length));
+        const wrapped = await aesDecryptJson(bundle, '');
+        if (!wrapped || !wrapped.state) return { ok: false, errorCode: 'CORRUPTED_DATA' };
+        const expected = await computeStateChecksum(wrapped.state);
+        if (wrapped.checksum !== expected) {
+          return { ok: false, errorCode: 'CHECKSUM_MISMATCH' };
+        }
+        return { ok: true, state: wrapped.state };
+      } catch (e) {
+        return { ok: false, errorCode: 'CORRUPTED_DATA' };
+      }
     }
-
-    const payloadB64 = slice.slice(sepIdx + 1).join('').replace(/\s+/g, '');
-    if (!payloadB64) {
-      return { ok: false, errorCode: 'INVALID_FORMAT' };
+    // Zgodność wsteczna z ewentualnym starym czystym JSON-em (bez wyzerowania konta gracza)
+    if (raw.trim().startsWith('{')) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.wallets) return { ok: true, state: parsed, legacy: true };
+      } catch (e) {}
     }
+    return { ok: false, errorCode: 'INVALID_FORMAT' };
+  }
 
-    const mode = meta.PROTECTED === 'PASS' ? 'PASS' : 'AUTO';
-    const comp = meta.COMP === 'gzip' ? 'gzip' : 'none';
-    const alg = meta.ALG || 'AES-256-GCM';
-    const exportedAt = meta.EXPORTED || '';
+  // --- EKSPORT I IMPORT PLIKU .TXT (Z METADANYMI ANTY-DUPLIKACYJNYMI) ---
+  async function exportSaveTxt(stateObj, password = '') {
+    if (!isWebCryptoAvailable()) {
+      return { ok: false, errorCode: 'CRYPTO_UNAVAILABLE' };
+    }
+    const cleanPwd = String(password || '').trim();
+    const exportId = generateUuid();
+    const exportedAt = Date.now();
+    const checksum = await computeStateChecksum(stateObj);
+
+    const meta = {
+      exportId,
+      profileId: String(stateObj.profileId || ''),
+      rev: Number(stateObj.rev) || 0,
+      exportedAt,
+      hasPassword: Boolean(cleanPwd),
+      schemaVersion: Number(stateObj.schemaVersion) || 2
+    };
+
+    const innerPayload = {
+      meta,
+      checksum,
+      state: stateObj
+    };
+
+    const enc = await aesEncryptJson(innerPayload, cleanPwd, PBKDF2_ITER_EXPORT);
+    const envelope = {
+      h: TXT_HEADER_V2,
+      eid: exportId,
+      pid: meta.profileId,
+      rev: meta.rev,
+      ts: exportedAt,
+      pwd: meta.hasPassword ? 1 : 0,
+      enc
+    };
+    const bodyB64 = bytesToBase64(encoder.encode(JSON.stringify(envelope)));
+    const sig = await sha256Hex(`${getPepper()}|txt-sig|${bodyB64}`);
+
+    const lines = [
+      `# ${TXT_HEADER_V2}`,
+      `# Nie edytuj ręcznie zawartości tego pliku — każda zmiana unieważni podpis kryptograficzny.`,
+      `# ExportID: ${exportId} | Rev: ${meta.rev} | Date: ${new Date(exportedAt).toISOString()}`,
+      `PAYLOAD:${bodyB64}`,
+      `SIG:${sig}`
+    ];
 
     return {
       ok: true,
-      version: 1,
-      alg,
-      mode,
-      comp,
-      exportedAt,
-      protectedWithPass: mode === 'PASS',
-      payloadB64
+      text: lines.join('\n'),
+      meta
     };
   }
 
-  function inspectSaveHeader(rawText) {
-    const parsed = parseTxtEnvelope(rawText);
-    if (!parsed.ok) {
-      return { valid: false, version: 0, protectedWithPass: false, exportedAt: '' };
+  async function importSaveTxt(rawText, password = '') {
+    if (!isWebCryptoAvailable()) {
+      return { ok: false, errorCode: 'CRYPTO_UNAVAILABLE' };
     }
-    return {
-      valid: true,
-      version: parsed.version,
-      protectedWithPass: parsed.protectedWithPass,
-      exportedAt: parsed.exportedAt
-    };
-  }
+    const text = String(rawText || '').trim();
+    if (!text) return { ok: false, errorCode: 'INVALID_FORMAT' };
 
-  // --- EKSPORT I IMPORT JEDNEGO PLIKU .TXT (AES-256-GCM + AAD) ---
-  async function exportSaveFile(dataObj, options = {}) {
-    if (!hasWebCrypto()) {
-      throw new Error('UNSUPPORTED_CRYPTO');
-    }
+    // Format V2
+    const payloadMatch = text.match(/PAYLOAD:([A-Za-z0-9+/=\s]+)/);
+    const sigMatch = text.match(/SIG:([a-f0-9]{64})/i);
 
-    const passphrase = String(options.passphrase || '').trim();
-    const mode = passphrase ? 'PASS' : 'AUTO';
-    const exportedAt = new Date().toISOString();
+    if (payloadMatch && sigMatch) {
+      const bodyB64 = payloadMatch[1].replace(/\s+/g, '');
+      const sig = sigMatch[1].toLowerCase();
+      const expectedSig = await sha256Hex(`${getPepper()}|txt-sig|${bodyB64}`);
+      if (sig !== expectedSig) {
+        return { ok: false, errorCode: 'CHECKSUM_MISMATCH' };
+      }
 
-    const jsonBytes = encoder.encode(JSON.stringify(dataObj));
-    const { bytes: payloadBytes, comp } = await compressBytes(jsonBytes);
+      let envelope;
+      try {
+        envelope = JSON.parse(decoder.decode(base64ToBytes(bodyB64)));
+      } catch (e) {
+        return { ok: false, errorCode: 'CORRUPTED_DATA' };
+      }
 
-    const salt = getRandomBytes(SALT_LEN);
-    const iv = getRandomBytes(IV_LEN);
-    const key = await deriveAesKey(passphrase, salt, PBKDF2_EXPORT_ITER);
+      if (!envelope || envelope.h !== TXT_HEADER_V2 || !envelope.enc) {
+        return { ok: false, errorCode: 'INVALID_FORMAT' };
+      }
 
-    // AAD wiąże nagłówek z szyfrogramem — edycja metadanych w Notatniku unieważnia plik
-    const aadStr = `${FILE_MAGIC}|AES-256-GCM|${mode}|${comp}|${exportedAt}`;
-    const cipherBuf = await window.crypto.subtle.encrypt(
-      { name: 'AES-GCM', iv, additionalData: encoder.encode(aadStr) },
-      key,
-      payloadBytes
-    );
+      const cleanPwd = String(password || '').trim();
+      if (envelope.pwd === 1 && !cleanPwd) {
+        return { ok: false, errorCode: 'PASSWORD_REQUIRED' };
+      }
 
-    const packed = concatBytes(salt, iv, new Uint8Array(cipherBuf));
-    const b64Wrapped = wrapLines(bytesToBase64(packed), 76);
+      let inner;
+      try {
+        inner = await aesDecryptJson(envelope.enc, cleanPwd);
+      } catch (e) {
+        return { ok: false, errorCode: envelope.pwd === 1 ? 'WRONG_PASSWORD' : 'CORRUPTED_DATA' };
+      }
 
-    const text = [
-      FILE_MAGIC,
-      'ALG: AES-256-GCM',
-      `PROTECTED: ${mode}`,
-      `COMP: ${comp}`,
-      `EXPORTED: ${exportedAt}`,
-      '---',
-      b64Wrapped,
-      FILE_END
-    ].join('\n');
+      if (!inner || !inner.state || !inner.meta) {
+        return { ok: false, errorCode: 'CORRUPTED_DATA' };
+      }
 
-    const dateTag = exportedAt.slice(0, 10);
-    return {
-      text,
-      filename: `mecepy-vault-save-${dateTag}.txt`,
-      bytes: text.length,
-      protectedWithPass: mode === 'PASS'
-    };
-  }
+      // Weryfikacja zgodności koperty z odszyfrowanym wnętrzem (ochrona przed podmianą nagłówka)
+      if (
+        inner.meta.exportId !== envelope.eid ||
+        inner.meta.profileId !== envelope.pid ||
+        Number(inner.meta.rev) !== Number(envelope.rev)
+      ) {
+        return { ok: false, errorCode: 'CHECKSUM_MISMATCH' };
+      }
 
-  async function importSaveFile(rawText, options = {}) {
-    if (!hasWebCrypto()) {
-      return { ok: false, data: null, errorCode: 'UNSUPPORTED_CRYPTO' };
-    }
-
-    const parsed = parseTxtEnvelope(rawText);
-    if (!parsed.ok) {
-      return { ok: false, data: null, errorCode: parsed.errorCode };
-    }
-
-    if (parsed.alg !== 'AES-256-GCM') {
-      return { ok: false, data: null, errorCode: 'INVALID_FORMAT' };
-    }
-
-    const passphrase = String(options.passphrase || '').trim();
-    if (parsed.protectedWithPass && !passphrase) {
-      return {
-        ok: false,
-        data: null,
-        errorCode: 'PASS_REQUIRED',
-        protectedWithPass: true,
-        exportedAt: parsed.exportedAt
-      };
-    }
-
-    let packed;
-    try {
-      packed = base64ToBytes(parsed.payloadB64);
-    } catch (e) {
-      return { ok: false, data: null, errorCode: 'TAMPERED' };
-    }
-
-    if (packed.length < SALT_LEN + IV_LEN + 16) {
-      return { ok: false, data: null, errorCode: 'TAMPERED' };
-    }
-
-    const salt = packed.subarray(0, SALT_LEN);
-    const iv = packed.subarray(SALT_LEN, SALT_LEN + IV_LEN);
-    const ciphertext = packed.subarray(SALT_LEN + IV_LEN);
-
-    try {
-      const key = await deriveAesKey(
-        parsed.protectedWithPass ? passphrase : '',
-        salt,
-        PBKDF2_EXPORT_ITER
-      );
-      const aadStr = `${FILE_MAGIC}|${parsed.alg}|${parsed.mode}|${parsed.comp}|${parsed.exportedAt}`;
-      const decryptedBuf = await window.crypto.subtle.decrypt(
-        { name: 'AES-GCM', iv, additionalData: encoder.encode(aadStr) },
-        key,
-        ciphertext
-      );
-
-      const plainBytes = await decompressBytes(new Uint8Array(decryptedBuf), parsed.comp);
-      const data = JSON.parse(decoder.decode(plainBytes));
-
-      if (!data || typeof data !== 'object') {
-        return { ok: false, data: null, errorCode: 'TAMPERED' };
+      const expectedChecksum = await computeStateChecksum(inner.state);
+      if (inner.checksum !== expectedChecksum) {
+        return { ok: false, errorCode: 'CHECKSUM_MISMATCH' };
       }
 
       return {
         ok: true,
-        data,
-        errorCode: null,
-        protectedWithPass: parsed.protectedWithPass,
-        exportedAt: parsed.exportedAt
-      };
-    } catch (e) {
-      return {
-        ok: false,
-        data: null,
-        errorCode: parsed.protectedWithPass ? 'WRONG_PASS' : 'TAMPERED',
-        protectedWithPass: parsed.protectedWithPass,
-        exportedAt: parsed.exportedAt
+        state: inner.state,
+        meta: inner.meta
       };
     }
+
+    // Zgodność ze starszymi plikami V1 (jeśli użytkownik posiada stary eksport)
+    if (text.includes(TXT_HEADER_V1)) {
+      return { ok: false, errorCode: 'LEGACY_SAVE_UNSUPPORTED' };
+    }
+
+    return { ok: false, errorCode: 'INVALID_FORMAT' };
   }
 
-  function downloadTxtFile(text, filename = 'mecepy-vault-save.txt') {
-    const blob = new Blob([String(text || '')], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
-  window.VaultModules.Crypto = {
-    FILE_MAGIC,
-    isWebCryptoAvailable: hasWebCrypto,
+  window.VaultCrypto = Object.freeze({
+    TXT_HEADER_V2,
+    isWebCryptoAvailable,
+    generateUuid,
+    canonicalStringify,
+    syncHash128,
+    syncMac,
     sha256Hex,
-    encryptLocal,
-    decryptLocal,
-    inspectSaveHeader,
-    exportSaveFile,
-    importSaveFile,
-    downloadTxtFile
-  };
+    computeStateChecksum,
+    computeStateChecksumSync,
+    packSyncGuard,
+    unpackSyncGuard,
+    packSyncSnapshot,
+    unpackSyncSnapshot,
+    encryptLocalState,
+    decryptLocalState,
+    exportSaveTxt,
+    importSaveTxt
+  });
 })();
