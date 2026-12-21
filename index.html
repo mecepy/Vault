@@ -349,7 +349,6 @@
               </select>
             </div>
 
-            <!-- #invAdvancedBar jest wstrzykiwany dynamicznie przed #invRarityChips -->
             <div class="v-filter-chips" id="invRarityChips"></div>
 
             <div class="v-btn-row">
@@ -510,7 +509,7 @@
     </button>
     <button type="button" class="v-bnav-btn" id="bnavBankBtn" data-view="bank">
       <span class="v-bnav-dot" aria-hidden="true"></span>
-      <svg viewBox="0 0 24 24"><path d="M3 10l9-7 9 7"/><path d="M5 10v9"/><path d="M19 10v9"/><line x1="2" y1="19" x2="22" y2="19"/></svg>
+      <svg viewBox="0 0 24 24"><path d="M3 10l9-7 9 7"/><path d="M5 10v9"/><path d="M9 10v9"/><path d="M15 10v9"/><path d="M19 10v9"/><line x1="2" y1="19" x2="22" y2="19"/></svg>
       <span data-i18n="nav.bank">Bank</span>
     </button>
     <button type="button" class="v-bnav-btn" data-view="profile">
@@ -571,7 +570,7 @@
   <script src="vault-art.js?v=2"></script>
   <script src="vault-catalog.js?v=2"></script>
   <script src="vault-state.js?v=2"></script>
-  <script src="vault-economy.js?v=2"></script>
+  <script src="vault-economy.js?v=3"></script>
   <script src="vault-inventory.js?v=2"></script>
 
   <!-- Moduły audio i efektów (z pełnym bezpiecznikiem) -->
@@ -615,8 +614,9 @@
   <script src="mod-safe.js?v=2"></script>
   <script src="mod-rescue.js?v=2"></script>
 
-  <!-- WARSTWA WIZUALNA (GWIAZDY + 3D TILT) -->
+  <!-- WARSTWA WIZUALNA I PRZEWODNIK -->
   <script src="vault-polish.js?v=2"></script>
+  <script src="vault-guide.js?v=1"></script>
 
   <!-- MOSTEK SYNCHRONIZACJI MOTYWÓW (motywy.js <-> MECEPY VAULT v2) -->
   <script>
