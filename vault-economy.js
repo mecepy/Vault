@@ -19,6 +19,10 @@
   const RESCUE_WINDOW_CAP_MC = 150;
   const RESCUE_MIN_HIT_INTERVAL_MS = 170;
 
+  // Minimalne progi wydawalności walut pomocniczych (poniżej nich resztki nie blokują ratunku)
+  const MIN_SPENDABLE_SH = 50; // Zdrapka Odłamków
+  const MIN_SPENDABLE_ST = 2;  // Zdrapka Sezonowa
+
   const listeners = new Map();
 
   function on(eventName, fn) {
@@ -61,7 +65,6 @@
 
   // --- SEZONY I MOTYWY EKOSYSTEMU MECEPY ---
   function getSeasonalEventInfo() {
-    // 1. Sprawdzenie globalnego motywy.js (jeśli aktywował motyw sezonowy)
     const rootTheme = (document.documentElement.dataset && (document.documentElement.dataset.theme || document.documentElement.dataset.season)) || '';
     if (window.MecepyThemes && typeof window.MecepyThemes.getActiveSeason === 'function') {
       const info = window.MecepyThemes.getActiveSeason();
@@ -75,7 +78,6 @@
       return { active: true, id: cleanTheme, name: cleanTheme.toUpperCase() };
     }
 
-    // 2. Kalendarzowe okna sezonowe (zawsze spójne z datą)
     const d = new Date();
     const m = d.getMonth() + 1;
     const day = d.getDate();
@@ -148,6 +150,24 @@
     return Math.round(120 * Math.pow(n, 1.38));
   }
 
+  function getInventoryMc(s) {
+    if (!s) return 0;
+    if (window.VaultInventory && typeof window.VaultInventory.getInventoryTotalMc === 'function') {
+      return window.VaultInventory.getInventoryTotalMc(s);
+    }
+    if (Array.isArray(s.inventory) && getCatalog()) {
+      const Cat = getCatalog();
+      let sum = 0;
+      s.inventory.forEach((it) => {
+        const def = Cat.getItem(it.itemId);
+        if (def) sum += def.baseMc || toMcValue(def.sellCurrency || 'MC', def.baseValue || 0);
+      });
+      return sum;
+    }
+    return 0;
+  }
+
+  // Pełna wartość konta (do Profilu i statystyk)
   function getNetWorthMc(targetState) {
     const s = targetState || getState();
     if (!s) return 0;
@@ -156,16 +176,32 @@
     Object.keys(wallets).forEach((cur) => {
       total += toMcValue(cur, wallets[cur]);
     });
+    total += getInventoryMc(s);
+    return Math.round(total);
+  }
 
-    if (window.VaultInventory && typeof window.VaultInventory.getInventoryTotalMc === 'function') {
-      total += window.VaultInventory.getInventoryTotalMc(s);
-    } else if (Array.isArray(s.inventory) && getCatalog()) {
-      const Cat = getCatalog();
-      s.inventory.forEach((it) => {
-        const def = Cat.getItem(it.itemId);
-        if (def) total += def.baseMc || toMcValue(def.sellCurrency || 'MC', def.baseValue || 0);
-      });
+  // Płynny majątek (do Zasiłku i Aim-Clickera — ignoruje niewydawalne resztki SH < 50 i ST < 2)
+  function getLiquidWorthMc(targetState) {
+    const s = targetState || getState();
+    if (!s) return 0;
+    const w = s.wallets || {};
+    let total = 0;
+
+    total += toMcValue('MC', w.MC || 0);
+    total += toMcValue('CR', w.CR || 0);
+    total += toMcValue('NV', w.NV || 0);
+
+    const sh = Math.floor(Number(w.SH) || 0);
+    if (sh >= MIN_SPENDABLE_SH) {
+      total += toMcValue('SH', sh);
     }
+
+    const st = Math.floor(Number(w.ST) || 0);
+    if (st >= MIN_SPENDABLE_ST) {
+      total += toMcValue('ST', st);
+    }
+
+    total += getInventoryMc(s);
     return Math.round(total);
   }
 
@@ -180,7 +216,6 @@
     const xpGain = Math.max(0, Math.floor(Number(opts.xp) || 0));
     const statsDelta = opts.statsDelta && typeof opts.statsDelta === 'object' ? opts.statsDelta : null;
 
-    // 1. Walidacja wejścia (przed mutacją)
     const spendKeys = Object.keys(spend);
     for (let i = 0; i < spendKeys.length; i++) {
       const cur = spendKeys[i];
@@ -204,7 +239,6 @@
     let newLevel = 1;
     let levelRewardMc = 0;
 
-    // 2. Atomowa mutacja stanu
     const mut = window.VaultState.mutate((s) => {
       let spentMc = 0;
       let earnedMc = 0;
@@ -326,7 +360,6 @@
     if (season.active) dailyRewards.ST = (dailyRewards.ST || 0) + 2;
     const dailyReady = !tc.clockTamper && dailyRem === 0;
 
-    // Podgląd bieżącego 7-dniowego okna cyklu
     const cycleStartDay = (dailyInfo.cycle - 1) * 7 + 1;
     const weekPreview = [];
     for (let i = 0; i < 7; i++) {
@@ -341,12 +374,12 @@
       });
     }
 
-    // 3. Zasiłek awaryjny (< 35 MC łącznie)
-    const netWorth = getNetWorthMc(s);
+    // 3. Zasiłek awaryjny (płynny majątek < 35 MC — bez blokady przez resztki SH/ST)
+    const liquidWorth = getLiquidWorthMc(s);
     const lastB = s.timers.lastBailoutAt || 0;
     const bailElapsed = lastB === 0 ? BAILOUT_COOLDOWN_MS : Math.max(0, now - lastB);
     const bailRem = tc.clockTamper ? BAILOUT_COOLDOWN_MS : Math.max(0, BAILOUT_COOLDOWN_MS - bailElapsed);
-    const bailEligible = netWorth < BAILOUT_THRESHOLD_MC;
+    const bailEligible = liquidWorth < BAILOUT_THRESHOLD_MC;
     const bailReady = !tc.clockTamper && bailEligible && bailRem === 0;
 
     return {
@@ -544,7 +577,7 @@
     };
   }
 
-  // --- GRA RATUNKOWA AIM-CLICKER (TYLKO DLA PUSTEGO / BARDZO NISKIEGO KONTA) ---
+  // --- GRA RATUNKOWA AIM-CLICKER (OPARTA O PŁYNNY MAJĄTEK — ZERO SOFTLOCKA) ---
   function getRescueStatus() {
     const s = getState();
     const tc = getTimeCheck();
@@ -552,8 +585,8 @@
       return { eligible: false, remainingCapMc: 0, capMc: RESCUE_WINDOW_CAP_MC, maxNetWorthMc: RESCUE_MAX_NETWORTH_MC, resetInMs: 0, clockTamper: tc.clockTamper };
     }
 
-    const netWorth = getNetWorthMc(s);
-    const eligible = !tc.clockTamper && netWorth < RESCUE_MAX_NETWORTH_MC;
+    const liquidWorth = getLiquidWorthMc(s);
+    const eligible = !tc.clockTamper && liquidWorth < RESCUE_MAX_NETWORTH_MC;
     const winStart = s.timers.rescueWindowStart || 0;
     const elapsed = winStart > 0 ? Math.max(0, tc.now - winStart) : RESCUE_WINDOW_MS;
     const windowActive = winStart > 0 && elapsed < RESCUE_WINDOW_MS;
@@ -563,7 +596,8 @@
 
     return {
       eligible,
-      netWorth,
+      netWorth: liquidWorth,
+      totalNetWorth: getNetWorthMc(s),
       maxNetWorthMc: RESCUE_MAX_NETWORTH_MC,
       capMc: RESCUE_WINDOW_CAP_MC,
       earnedInWindow,
@@ -585,7 +619,6 @@
       return { ok: false, errorCode: 'RESCUE_NOT_ELIGIBLE', max: RESCUE_MAX_NETWORTH_MC };
     }
 
-    // Anty-autoclicker: minimalny odstęp między trafieniami
     const now = Date.now();
     if (st.timers.lastRescueAt && (now - st.timers.lastRescueAt) < RESCUE_MIN_HIT_INTERVAL_MS) {
       return { ok: false, errorCode: 'BUSY' };
@@ -599,11 +632,10 @@
     let mcEquivalent = 0;
 
     if (targetType === 'micro') {
-      // Bardzo rzadki mikro-cel: szansa na walutę premium (Kredyt / rzadko Odłamki / ultra rzadko Rdzeń Nova)
       const roll = window.VaultRng ? window.VaultRng.rollPercent() : 50;
       if (roll < 6) {
         credit = { NV: 1 };
-        mcEquivalent = 40; // liczone ulgowo w limicie okna, ale tylko z mikro-celu
+        mcEquivalent = 40;
       } else if (roll < 42) {
         credit = { CR: 1 };
         mcEquivalent = 20;
@@ -657,6 +689,7 @@
     toMcValue,
     xpRequiredForLevel,
     getNetWorthMc,
+    getLiquidWorthMc,
     transact,
     getTimeCheck,
     getSeasonalEventInfo,
