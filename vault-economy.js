@@ -1,808 +1,672 @@
 /* ==========================================================================
-   MECEPY VAULT — Moduł 6/10: Ekonomia, portfel, XP, bonusy i Kuźnia Walut
-   Eksport: window.VaultModules.Economy
-   Zależności: VaultModules.Catalog, VaultModules.State, VaultModules.Rng
+   MECEPY VAULT v2 — Silnik Ekonomii, Bonusów (>7 dni), Kuźni i Ratunku
+   Eksport globalny: window.VaultEconomy
+   Zależności: window.VaultCatalog, window.VaultState, window.VaultRng
    ========================================================================== */
 (function () {
   'use strict';
 
-  window.VaultModules = window.VaultModules || {};
+  const HOURLY_COOLDOWN_MS = 60 * 60 * 1000;      // 60 min
+  const DAILY_COOLDOWN_MS = 24 * 60 * 60 * 1000;  // 24h
+  const DAILY_STREAK_GRACE_MS = 48 * 60 * 60 * 1000; // 48h zanim seria wygaśnie
+  const BAILOUT_COOLDOWN_MS = 15 * 60 * 1000;     // 15 min
+  const BAILOUT_THRESHOLD_MC = 35;
+  const BAILOUT_AMOUNT_MC = 45;
 
-  const MAX_BALANCE = 999999999999;
-  const MAX_FORGE_MULTIPLIER = 25;
-  const MAX_TRANSMUTE_CHANCE = 90;
+  // Parametry gry ratunkowej Aim-Clicker (tylko przy niemal pustym koncie)
+  const RESCUE_MAX_NETWORTH_MC = 60;
+  const RESCUE_WINDOW_MS = 10 * 60 * 1000;        // 10 min
+  const RESCUE_WINDOW_CAP_MC = 150;
+  const RESCUE_MIN_HIT_INTERVAL_MS = 170;
 
-  const eventListeners = new Set();
+  const listeners = new Map();
 
-  function getCatalog() {
-    return window.VaultModules && window.VaultModules.Catalog;
+  function on(eventName, fn) {
+    if (!eventName || typeof fn !== 'function') return () => {};
+    if (!listeners.has(eventName)) listeners.set(eventName, new Set());
+    const set = listeners.get(eventName);
+    set.add(fn);
+    return () => set.delete(fn);
   }
 
-  function getStateMod() {
-    return window.VaultModules && window.VaultModules.State;
-  }
-
-  function getRng() {
-    return window.VaultModules && window.VaultModules.Rng;
-  }
-
-  function emitEconomyEvent(type, payload) {
-    eventListeners.forEach((cb) => {
-      try { cb(type, payload); } catch (e) {}
+  function emit(eventName, payload) {
+    const set = listeners.get(eventName);
+    if (!set) return;
+    set.forEach((fn) => {
+      try { fn(payload); } catch (e) {}
     });
   }
 
   function getState() {
-    const State = getStateMod();
-    return State ? State.getState() : null;
+    return window.VaultState ? window.VaultState.getState() : null;
   }
 
-  function isValidCurrency(code) {
-    const Cat = getCatalog();
-    return Boolean(Cat && Cat.CURRENCIES && Object.prototype.hasOwnProperty.call(Cat.CURRENCIES, code));
+  function getCatalog() {
+    return window.VaultCatalog;
   }
 
-  function sanitizeAmount(val) {
-    const n = Math.floor(Number(val));
-    if (!Number.isFinite(n) || n <= 0) return 0;
-    return Math.min(MAX_BALANCE, n);
+  // --- MONOTONICZNY CZAS I DETEKCJA COFNIĘCIA ZEGARA ---
+  function getTimeCheck() {
+    const s = getState();
+    const g = window.VaultState ? window.VaultState.getGuardInfo() : null;
+    const rawNow = Date.now();
+    const maxTs = Math.max(
+      s ? (s.maxSeenTs || 0) : 0,
+      g ? (g.maxSeenTs || 0) : 0
+    );
+    const clockTamper = rawNow < maxTs - 90000;
+    const safeNow = Math.max(rawNow, maxTs);
+    return { now: rawNow, safeNow, maxTs, clockTamper };
   }
 
-  function normalizeCurrencyMap(map) {
-    const out = {};
-    if (!map || typeof map !== 'object') return out;
-    Object.keys(map).forEach((code) => {
-      if (!isValidCurrency(code)) return;
-      const amt = sanitizeAmount(map[code]);
-      if (amt > 0) out[code] = (out[code] || 0) + amt;
-    });
-    return out;
-  }
+  // --- SEZONY I MOTYWY EKOSYSTEMU MECEPY ---
+  function getSeasonalEventInfo() {
+    // 1. Sprawdzenie globalnego motywy.js (jeśli aktywował motyw sezonowy)
+    const rootTheme = (document.documentElement.dataset && (document.documentElement.dataset.theme || document.documentElement.dataset.season)) || '';
+    if (window.MecepyThemes && typeof window.MecepyThemes.getActiveSeason === 'function') {
+      const info = window.MecepyThemes.getActiveSeason();
+      if (info && info.active) {
+        return { active: true, id: info.id || 'season', name: info.name || 'Event Sezonowy' };
+      }
+    }
+    const cleanTheme = String(rootTheme).toLowerCase();
+    const seasonalKeywords = ['christmas', 'winter', 'halloween', 'easter', 'summer', 'valentine', 'newyear', 'swieta', 'zima', 'lato'];
+    if (seasonalKeywords.some((kw) => cleanTheme.includes(kw))) {
+      return { active: true, id: cleanTheme, name: cleanTheme.toUpperCase() };
+    }
 
-  function getLocalDayKey(ts = Date.now()) {
-    const d = new Date(ts);
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
-  }
+    // 2. Kalendarzowe okna sezonowe (zawsze spójne z datą)
+    const d = new Date();
+    const m = d.getMonth() + 1;
+    const day = d.getDate();
+    if ((m === 12 && day >= 10) || (m === 1 && day <= 10)) {
+      return { active: true, id: 'winter_vault', name: { pl: 'Zimowy Skarbiec', en: 'Winter Vault', es: 'Bóveda Invernal' } };
+    }
+    if (m === 10 && day >= 20) {
+      return { active: true, id: 'halloween_vault', name: { pl: 'Noc Skarbca', en: 'Spooky Vault', es: 'Noche de Bóveda' } };
+    }
+    if ((m === 3 && day >= 25) || (m === 4 && day <= 15)) {
+      return { active: true, id: 'spring_vault', name: { pl: 'Wiosenny Rozkwit', en: 'Spring Bloom', es: 'Primavera' } };
+    }
+    if (m === 7 || m === 8) {
+      return { active: true, id: 'summer_vault', name: { pl: 'Letnia Gorączka Złota', en: 'Summer Gold Rush', es: 'Fiebre del Oro' } };
+    }
 
-  // --- INTEGRACJA Z AKTYWNYM MOTYWEM SEZONOWYM (/motywy.js) ---
-  function getActiveSeasonKey() {
-    if (typeof document === 'undefined' || !document.documentElement) return '';
-    return document.documentElement.getAttribute('data-season') || '';
-  }
-
-  function getActiveSeasonInfo() {
-    const key = getActiveSeasonKey();
-    const Cat = getCatalog();
-    if (!key || !Cat || typeof Cat.resolveSeasonProfile !== 'function') return null;
-    const profile = Cat.resolveSeasonProfile(key);
-    return profile ? { key, profile } : null;
+    return { active: false, id: null, name: '' };
   }
 
   function isSeasonalEventActive() {
-    return Boolean(getActiveSeasonInfo());
+    return getSeasonalEventInfo().active;
   }
 
-  // --- PORTFEL I WARTOŚĆ KONTA (NET WORTH) ---
+  // --- SALDA I PRZELICZNIKI ---
   function getBalance(currency) {
     const s = getState();
-    if (!s || !s.balances || !isValidCurrency(currency)) return 0;
-    return Math.max(0, Math.floor(Number(s.balances[currency]) || 0));
+    if (!s || !s.wallets) return 0;
+    const val = Number(s.wallets[currency]);
+    return Number.isFinite(val) && val > 0 ? Math.floor(val) : 0;
   }
 
   function getAllBalances() {
     const Cat = getCatalog();
-    const order = (Cat && Cat.CURRENCY_ORDER) || ['MC', 'SH', 'CR', 'NV', 'ST'];
-    const result = {};
-    order.forEach((code) => {
-      result[code] = getBalance(code);
-    });
-    return result;
+    const out = {};
+    const keys = Cat ? Object.keys(Cat.CURRENCIES) : ['MC', 'SH', 'CR', 'NV', 'ST'];
+    keys.forEach((c) => { out[c] = getBalance(c); });
+    return out;
+  }
+
+  function canAfford(currencyOrMap, amount) {
+    if (typeof currencyOrMap === 'string') {
+      const need = Math.floor(Number(amount) || 0);
+      if (need < 0) return false;
+      return getBalance(currencyOrMap) >= need;
+    }
+    if (currencyOrMap && typeof currencyOrMap === 'object') {
+      const keys = Object.keys(currencyOrMap);
+      for (let i = 0; i < keys.length; i++) {
+        const cur = keys[i];
+        const need = Math.floor(Number(currencyOrMap[cur]) || 0);
+        if (need < 0) return false;
+        if (getBalance(cur) < need) return false;
+      }
+      return true;
+    }
+    return false;
   }
 
   function toMcValue(currency, amount) {
     const Cat = getCatalog();
-    const rate = Cat && typeof Cat.getCurrencyRateMc === 'function'
-      ? Cat.getCurrencyRateMc(currency)
-      : (currency === 'MC' ? 1 : 0);
-    const amt = Math.max(0, Number(amount) || 0);
-    return Math.round(amt * rate);
+    const cDef = Cat && Cat.CURRENCIES[currency];
+    const rate = cDef ? cDef.mcRate : 1;
+    const clean = Number(amount);
+    if (!Number.isFinite(clean) || clean <= 0) return 0;
+    return Math.round(clean * rate);
   }
 
-  function canAfford(currencyOrMap, maybeAmount) {
-    let costs;
-    if (typeof currencyOrMap === 'string') {
-      const amt = sanitizeAmount(maybeAmount);
-      if (!isValidCurrency(currencyOrMap) || amt <= 0) return false;
-      costs = { [currencyOrMap]: amt };
-    } else {
-      costs = normalizeCurrencyMap(currencyOrMap);
-    }
-
-    const keys = Object.keys(costs);
-    if (!keys.length) return true;
-
-    for (let i = 0; i < keys.length; i++) {
-      const code = keys[i];
-      if (getBalance(code) < costs[code]) return false;
-    }
-    return true;
+  function xpRequiredForLevel(lvl) {
+    const n = Math.max(1, Math.floor(Number(lvl) || 1));
+    return Math.round(120 * Math.pow(n, 1.38));
   }
 
-  function getWalletsValueMc() {
-    const balances = getAllBalances();
+  function getNetWorthMc(targetState) {
+    const s = targetState || getState();
+    if (!s) return 0;
     let total = 0;
-    Object.keys(balances).forEach((code) => {
-      total += toMcValue(code, balances[code]);
+    const wallets = s.wallets || {};
+    Object.keys(wallets).forEach((cur) => {
+      total += toMcValue(cur, wallets[cur]);
     });
-    return total;
-  }
 
-  // Zlicza wartość WSZYSTKICH przedmiotów w ekwipunku (w tym zablokowanych kłódką)
-  function getInventoryValueMc() {
-    const s = getState();
-    if (!s || !Array.isArray(s.inventory)) return 0;
-    let total = 0;
-    for (let i = 0; i < s.inventory.length; i++) {
-      const item = s.inventory[i];
-      if (!item) continue;
-      total += toMcValue(item.sellCurrency || 'MC', item.value || 0);
+    if (window.VaultInventory && typeof window.VaultInventory.getInventoryTotalMc === 'function') {
+      total += window.VaultInventory.getInventoryTotalMc(s);
+    } else if (Array.isArray(s.inventory) && getCatalog()) {
+      const Cat = getCatalog();
+      s.inventory.forEach((it) => {
+        const def = Cat.getItem(it.itemId);
+        if (def) total += def.baseMc || toMcValue(def.sellCurrency || 'MC', def.baseValue || 0);
+      });
     }
-    return total;
+    return Math.round(total);
   }
 
-  function getNetWorthMc() {
-    return getWalletsValueMc() + getInventoryValueMc();
-  }
+  // --- ATOMOWA TRANSAKCJA EKONOMICZNA ---
+  function transact(opts = {}) {
+    if (!window.VaultState) return { ok: false, errorCode: 'UNKNOWN' };
+    if (window.VaultState.isTabLocked()) return { ok: false, errorCode: 'TAB_LOCKED' };
 
-  // --- POZIOMY I XP ---
-  function getXpRequired(level) {
     const Cat = getCatalog();
-    const fn = Cat && Cat.ECONOMY_CONFIG && Cat.ECONOMY_CONFIG.xpCurve;
-    const lvl = Math.max(1, Math.floor(Number(level) || 1));
-    return typeof fn === 'function' ? Math.max(50, Math.floor(fn(lvl))) : Math.round(120 * Math.pow(lvl, 1.45));
-  }
+    const spend = opts.spend && typeof opts.spend === 'object' ? opts.spend : {};
+    const credit = opts.credit && typeof opts.credit === 'object' ? opts.credit : {};
+    const xpGain = Math.max(0, Math.floor(Number(opts.xp) || 0));
+    const statsDelta = opts.statsDelta && typeof opts.statsDelta === 'object' ? opts.statsDelta : null;
 
-  function getLevelProgress() {
-    const s = getState();
-    const level = s ? Math.max(1, s.level || 1) : 1;
-    const xp = s ? Math.max(0, s.xp || 0) : 0;
-    const xpRequired = getXpRequired(level);
-    const percent = Math.min(100, Math.max(0, Math.round((xp / xpRequired) * 1000) / 10));
-    return { level, xp, xpRequired, percent };
-  }
-
-  // Wewnętrzna funkcja wywoływana wyłącznie wewnątrz State.mutate(...)
-  function applyXpToState(s, rawXp) {
-    const gain = sanitizeAmount(rawXp);
-    if (gain <= 0) {
-      return { gained: 0, leveledUp: false, oldLevel: s.level, newLevel: s.level };
-    }
-    const oldLevel = Math.max(1, s.level || 1);
-    s.xp = Math.max(0, Math.floor(s.xp || 0)) + gain;
-
-    let guard = 0;
-    while (guard < 250) {
-      const req = getXpRequired(s.level);
-      if (s.xp < req) break;
-      s.xp -= req;
-      s.level += 1;
-      guard++;
-    }
-
-    return {
-      gained: gain,
-      leveledUp: s.level > oldLevel,
-      oldLevel,
-      newLevel: s.level
-    };
-  }
-
-  // --- TRANSAKCJE ATOMOWE ---
-  // Jedna operacja: weryfikuje koszty, odejmuje spend, dodaje credit, nalicza XP i statystyki.
-  function transact(spec) {
-    const State = getStateMod();
-    if (!State) return { ok: false, errorCode: 'STATE_UNAVAILABLE' };
-    if (State.isTabLocked()) return { ok: false, errorCode: 'TAB_LOCKED' };
-    if (!spec || typeof spec !== 'object') return { ok: false, errorCode: 'INVALID_SPEC' };
-
-    const spendMap = normalizeCurrencyMap(spec.spend);
-    const creditMap = normalizeCurrencyMap(spec.credit);
-    const xpGain = sanitizeAmount(spec.xp);
-    const statsDelta = spec.statsDelta && typeof spec.statsDelta === 'object' ? spec.statsDelta : null;
-    const trackSpendStats = spec.trackStats !== false;
-
-    let missingCurrency = null;
-    let xpInfo = null;
-    const deltas = {};
-
-    const res = State.mutate((s) => {
-      // 1. Walidacja sald przed jakąkolwiek zmianą
-      const spendKeys = Object.keys(spendMap);
-      for (let i = 0; i < spendKeys.length; i++) {
-        const code = spendKeys[i];
-        const cur = Math.max(0, Math.floor(Number(s.balances[code]) || 0));
-        if (cur < spendMap[code]) {
-          missingCurrency = code;
-          return false;
-        }
+    // 1. Walidacja wejścia (przed mutacją)
+    const spendKeys = Object.keys(spend);
+    for (let i = 0; i < spendKeys.length; i++) {
+      const cur = spendKeys[i];
+      if (!Cat || !Cat.CURRENCIES[cur]) return { ok: false, errorCode: 'UNKNOWN' };
+      const amt = Math.floor(Number(spend[cur]) || 0);
+      if (amt < 0 || !Number.isFinite(amt)) return { ok: false, errorCode: 'UNKNOWN' };
+      if (amt > 0 && getBalance(cur) < amt) {
+        return { ok: false, errorCode: 'INSUFFICIENT_FUNDS', currency: cur };
       }
+    }
 
-      // 2. Odpisanie kosztów
-      spendKeys.forEach((code) => {
-        s.balances[code] = Math.max(0, Math.floor(Number(s.balances[code]) || 0) - spendMap[code]);
-        deltas[code] = (deltas[code] || 0) - spendMap[code];
-        if (trackSpendStats) {
-          s.stats.totalSpentMc = Math.min(MAX_BALANCE, (s.stats.totalSpentMc || 0) + toMcValue(code, spendMap[code]));
+    const creditKeys = Object.keys(credit);
+    for (let i = 0; i < creditKeys.length; i++) {
+      const cur = creditKeys[i];
+      if (!Cat || !Cat.CURRENCIES[cur]) return { ok: false, errorCode: 'UNKNOWN' };
+      const amt = Math.floor(Number(credit[cur]) || 0);
+      if (amt < 0 || !Number.isFinite(amt)) return { ok: false, errorCode: 'UNKNOWN' };
+    }
+
+    let leveledUp = false;
+    let newLevel = 1;
+    let levelRewardMc = 0;
+
+    // 2. Atomowa mutacja stanu
+    const mut = window.VaultState.mutate((s) => {
+      let spentMc = 0;
+      let earnedMc = 0;
+
+      spendKeys.forEach((cur) => {
+        const amt = Math.floor(Number(spend[cur]) || 0);
+        if (amt > 0) {
+          s.wallets[cur] = Math.max(0, (s.wallets[cur] || 0) - amt);
+          spentMc += toMcValue(cur, amt);
         }
       });
 
-      // 3. Dodanie nagród / przychodów
-      Object.keys(creditMap).forEach((code) => {
-        const cur = Math.max(0, Math.floor(Number(s.balances[code]) || 0));
-        s.balances[code] = Math.min(MAX_BALANCE, cur + creditMap[code]);
-        deltas[code] = (deltas[code] || 0) + creditMap[code];
-        if (trackSpendStats) {
-          s.stats.totalEarnedMc = Math.min(MAX_BALANCE, (s.stats.totalEarnedMc || 0) + toMcValue(code, creditMap[code]));
+      creditKeys.forEach((cur) => {
+        const amt = Math.floor(Number(credit[cur]) || 0);
+        if (amt > 0) {
+          s.wallets[cur] = Math.min(1e12, (s.wallets[cur] || 0) + amt);
+          earnedMc += toMcValue(cur, amt);
         }
       });
 
-      // 4. XP i ewentualny awans poziomu
-      xpInfo = applyXpToState(s, xpGain);
+      if (spentMc > 0) s.stats.totalSpentMc = (s.stats.totalSpentMc || 0) + spentMc;
+      if (earnedMc > 0) s.stats.totalEarnedMc = (s.stats.totalEarnedMc || 0) + earnedMc;
 
-      // 5. Statystyki dodatkowe
       if (statsDelta) {
         Object.keys(statsDelta).forEach((k) => {
-          const d = Math.floor(Number(statsDelta[k]) || 0);
-          if (d !== 0 && typeof s.stats[k] === 'number') {
-            s.stats[k] = Math.max(0, s.stats[k] + d);
+          const delta = Number(statsDelta[k]);
+          if (Number.isFinite(delta) && typeof s.stats[k] === 'number') {
+            s.stats[k] = Math.max(0, s.stats[k] + Math.floor(delta));
           }
         });
       }
 
-      // 6. Opcjonalny dodatkowy callback w tej samej atomowej transakcji
-      if (typeof spec.onMutate === 'function') {
-        const extra = spec.onMutate(s);
-        if (extra === false) return false;
+      if (xpGain > 0) {
+        s.xp = (s.xp || 0) + xpGain;
+        let req = xpRequiredForLevel(s.level);
+        while (s.xp >= req && s.level < 999) {
+          s.xp -= req;
+          s.level += 1;
+          leveledUp = true;
+          const bonusMc = 40 + s.level * 15;
+          s.wallets.MC = Math.min(1e12, (s.wallets.MC || 0) + bonusMc);
+          levelRewardMc += bonusMc;
+          req = xpRequiredForLevel(s.level);
+        }
+      }
+      newLevel = s.level;
+
+      if (typeof opts.onMutate === 'function') {
+        const customRes = opts.onMutate(s);
+        if (customRes === false) return false;
+      }
+
+      if (opts.history && typeof opts.history === 'object') {
+        s.history.unshift(Object.assign({ ts: Date.now() }, opts.history));
       }
 
       return true;
     }, {
-      immediate: spec.immediate !== false,
-      backup: Boolean(spec.backup),
-      reason: spec.reason || 'economy'
+      immediate: opts.immediate !== false,
+      backup: Boolean(opts.backup),
+      reason: opts.reason || 'economy_tx'
     });
 
-    if (!res.ok) {
-      if (missingCurrency) {
-        return { ok: false, errorCode: 'INSUFFICIENT_FUNDS', currency: missingCurrency };
-      }
-      return { ok: false, errorCode: res.errorCode || 'TX_FAILED' };
-    }
+    if (!mut.ok) return mut;
 
-    if (spec.history && typeof spec.history === 'object') {
-      State.pushHistory(spec.history);
-    }
+    emit('economy:balance', {
+      wallets: getAllBalances(),
+      spend,
+      credit,
+      reason: opts.reason || 'economy_tx'
+    });
 
-    if (Object.keys(deltas).length > 0) {
-      emitEconomyEvent('balance', { deltas, balances: getAllBalances(), reason: spec.reason || 'economy' });
-    }
-    if (xpInfo && xpInfo.leveledUp) {
-      emitEconomyEvent('levelUp', xpInfo);
+    if (leveledUp) {
+      emit('economy:levelup', { level: newLevel, rewardMc: levelRewardMc });
     }
 
     return {
       ok: true,
-      deltas,
-      balances: getAllBalances(),
-      xp: xpInfo
+      leveledUp,
+      level: newLevel,
+      levelRewardMc,
+      wallets: getAllBalances()
     };
   }
 
-  function spend(currency, amount, options = {}) {
-    const amt = sanitizeAmount(amount);
-    if (!isValidCurrency(currency) || amt <= 0) {
-      return { ok: false, errorCode: 'INVALID_AMOUNT' };
-    }
-    return transact({
-      spend: { [currency]: amt },
-      xp: options.xp || 0,
-      statsDelta: options.statsDelta,
-      history: options.history,
-      reason: options.reason || 'spend',
-      backup: Boolean(options.backup),
-      trackStats: options.trackStats !== false
-    });
-  }
-
-  function spendMulti(costsMap, options = {}) {
-    const clean = normalizeCurrencyMap(costsMap);
-    if (!Object.keys(clean).length) return { ok: false, errorCode: 'INVALID_AMOUNT' };
-    return transact({
-      spend: clean,
-      xp: options.xp || 0,
-      statsDelta: options.statsDelta,
-      history: options.history,
-      reason: options.reason || 'spend',
-      backup: Boolean(options.backup),
-      trackStats: options.trackStats !== false
-    });
-  }
-
-  function credit(currency, amount, options = {}) {
-    const amt = sanitizeAmount(amount);
-    if (!isValidCurrency(currency) || amt <= 0) {
-      return { ok: false, errorCode: 'INVALID_AMOUNT' };
-    }
-    return transact({
-      credit: { [currency]: amt },
-      xp: options.xp || 0,
-      statsDelta: options.statsDelta,
-      history: options.history,
-      reason: options.reason || 'credit',
-      backup: Boolean(options.backup),
-      trackStats: options.trackStats !== false
-    });
-  }
-
-  function creditMulti(rewardsMap, options = {}) {
-    const clean = normalizeCurrencyMap(rewardsMap);
-    if (!Object.keys(clean).length) return { ok: false, errorCode: 'INVALID_AMOUNT' };
-    return transact({
-      credit: clean,
-      xp: options.xp || 0,
-      statsDelta: options.statsDelta,
-      history: options.history,
-      reason: options.reason || 'credit',
-      backup: Boolean(options.backup),
-      trackStats: options.trackStats !== false
-    });
-  }
-
-  function addXp(amount, options = {}) {
-    const gain = sanitizeAmount(amount);
-    if (gain <= 0) return { ok: false, errorCode: 'INVALID_AMOUNT' };
-    return transact({
-      xp: gain,
-      reason: options.reason || 'xp',
-      immediate: options.immediate !== false
-    });
-  }
-
-  // --- BANK I BONUSY CZASOWE (1H / 24H + STREAK / ZASIŁEK AWARYJNY) ---
-  function getHourlyStatus(now = Date.now()) {
-    const Cat = getCatalog();
-    const State = getStateMod();
+  // --- SYSTEM BONUSÓW (1H / 24H BEZ LIMITU 7 DNI / ZASIŁEK AWARYJNY) ---
+  function getBonusStatus() {
     const s = getState();
-    const cfg = Cat && Cat.ECONOMY_CONFIG && Cat.ECONOMY_CONFIG.hourly;
-    if (!s || !cfg) return { ready: false, remainingMs: 0, reward: {}, clockTampered: false };
+    const Cat = getCatalog();
+    const tc = getTimeCheck();
+    const season = getSeasonalEventInfo();
 
-    const clockTampered = State ? State.isClockTampered() : false;
-    const last = s.timers.lastHourlyAt || 0;
-    const elapsed = last > 0 ? Math.max(0, now - last) : cfg.cooldownMs;
-    const remainingMs = last > 0 ? Math.max(0, cfg.cooldownMs - elapsed) : 0;
-
-    const lvlBonusPct = Math.min(
-      cfg.maxLevelBonusPct || 60,
-      Math.max(0, ((s.level || 1) - 1) * (cfg.levelBonusPct || 0))
-    );
-    const baseMc = (cfg.reward && cfg.reward.MC) || 250;
-    const finalMc = Math.round(baseMc * (1 + lvlBonusPct / 100));
-
-    const reward = { MC: finalMc };
-    const seasonalActive = isSeasonalEventActive();
-    if (seasonalActive && cfg.seasonalTokenBonus > 0) {
-      reward.ST = cfg.seasonalTokenBonus;
+    if (!s || !Cat) {
+      return { clockTamper: tc.clockTamper, seasonal: season, anyReady: false };
     }
+
+    const lvl = s.level || 1;
+    const now = tc.now;
+
+    // 1. Bonus godzinowy
+    const lastH = s.timers.lastHourlyAt || 0;
+    const hourlyElapsed = lastH === 0 ? HOURLY_COOLDOWN_MS : Math.max(0, now - lastH);
+    const hourlyRem = tc.clockTamper ? HOURLY_COOLDOWN_MS : Math.max(0, HOURLY_COOLDOWN_MS - hourlyElapsed);
+    const hourlyRewards = { MC: 65 + (lvl - 1) * 14 };
+    if (lvl >= 3) hourlyRewards.SH = 4 + Math.floor(lvl / 2);
+    if (season.active) hourlyRewards.ST = 1;
+    const hourlyReady = !tc.clockTamper && hourlyRem === 0;
+
+    // 2. Bonus dzienny (bez limitu 7 dni — cykle tygodniowe + kamienie milowe 14/21/30+)
+    const lastD = s.timers.lastDailyAt || 0;
+    const dailyElapsed = lastD === 0 ? DAILY_COOLDOWN_MS : Math.max(0, now - lastD);
+    const dailyRem = tc.clockTamper ? DAILY_COOLDOWN_MS : Math.max(0, DAILY_COOLDOWN_MS - dailyElapsed);
+    const streakExpired = lastD > 0 && (now - lastD) > DAILY_STREAK_GRACE_MS;
+    const effectiveStreak = streakExpired ? 0 : (s.timers.dailyStreak || 0);
+    const nextDay = effectiveStreak + 1;
+
+    const dailyInfo = Cat.getDailyRewardForDay(nextDay);
+    const dailyRewards = Object.assign({}, dailyInfo.rewards);
+    if (season.active) dailyRewards.ST = (dailyRewards.ST || 0) + 2;
+    const dailyReady = !tc.clockTamper && dailyRem === 0;
+
+    // Podgląd bieżącego 7-dniowego okna cyklu
+    const cycleStartDay = (dailyInfo.cycle - 1) * 7 + 1;
+    const weekPreview = [];
+    for (let i = 0; i < 7; i++) {
+      const dNum = cycleStartDay + i;
+      const dInfo = Cat.getDailyRewardForDay(dNum);
+      weekPreview.push({
+        day: dNum,
+        claimed: dNum <= effectiveStreak,
+        current: dNum === nextDay,
+        isMilestone: dInfo.isMilestone,
+        rewards: dInfo.rewards
+      });
+    }
+
+    // 3. Zasiłek awaryjny (< 35 MC łącznie)
+    const netWorth = getNetWorthMc(s);
+    const lastB = s.timers.lastBailoutAt || 0;
+    const bailElapsed = lastB === 0 ? BAILOUT_COOLDOWN_MS : Math.max(0, now - lastB);
+    const bailRem = tc.clockTamper ? BAILOUT_COOLDOWN_MS : Math.max(0, BAILOUT_COOLDOWN_MS - bailElapsed);
+    const bailEligible = netWorth < BAILOUT_THRESHOLD_MC;
+    const bailReady = !tc.clockTamper && bailEligible && bailRem === 0;
 
     return {
-      ready: !clockTampered && remainingMs === 0,
-      remainingMs,
-      reward,
-      levelBonusPct: lvlBonusPct,
-      seasonalActive,
-      clockTampered
+      clockTamper: tc.clockTamper,
+      seasonal: season,
+      anyReady: hourlyReady || dailyReady || bailReady,
+      hourly: {
+        ready: hourlyReady,
+        remainingMs: hourlyRem,
+        rewards: hourlyRewards
+      },
+      daily: {
+        ready: dailyReady,
+        remainingMs: dailyRem,
+        currentStreak: effectiveStreak,
+        nextDay,
+        cycle: dailyInfo.cycle,
+        dayInWeek: dailyInfo.dayInWeek,
+        cycleMult: dailyInfo.cycleMult,
+        isMilestone: dailyInfo.isMilestone,
+        rewards: dailyRewards,
+        nextMilestone: Cat.getNextMilestone(effectiveStreak),
+        weekPreview
+      },
+      bailout: {
+        ready: bailReady,
+        eligible: bailEligible,
+        remainingMs: bailRem,
+        thresholdMc: BAILOUT_THRESHOLD_MC,
+        rewards: { MC: BAILOUT_AMOUNT_MC }
+      }
     };
   }
 
   function claimHourly() {
-    const State = getStateMod();
-    if (!State) return { ok: false, errorCode: 'STATE_UNAVAILABLE' };
-    if (State.isTabLocked()) return { ok: false, errorCode: 'TAB_LOCKED' };
-
-    const now = Date.now();
-    const status = getHourlyStatus(now);
-    if (status.clockTampered) return { ok: false, errorCode: 'CLOCK_TAMPERED' };
-    if (!status.ready) return { ok: false, errorCode: 'COOLDOWN', remainingMs: status.remainingMs };
-
-    const tx = transact({
-      credit: status.reward,
-      xp: 12,
-      reason: 'bonus_hourly',
-      backup: true,
-      history: { type: 'bonus_hourly', reward: status.reward },
-      onMutate: (s) => {
-        s.timers.lastHourlyAt = now;
-      }
-    });
-
-    if (!tx.ok) return tx;
-    emitEconomyEvent('rewardClaimed', { kind: 'hourly', reward: status.reward });
-    return { ok: true, reward: status.reward, xp: tx.xp };
-  }
-
-  function getDailyStatus(now = Date.now()) {
-    const Cat = getCatalog();
-    const State = getStateMod();
-    const s = getState();
-    const cfg = Cat && Cat.ECONOMY_CONFIG && Cat.ECONOMY_CONFIG.daily;
-    if (!s || !cfg) return { ready: false, remainingMs: 0, reward: {}, currentStreak: 0, nextDay: 1, clockTampered: false };
-
-    const clockTampered = State ? State.isClockTampered() : false;
-    const last = s.timers.lastDailyAt || 0;
-    const elapsed = last > 0 ? Math.max(0, now - last) : cfg.cooldownMs;
-    const remainingMs = last > 0 ? Math.max(0, cfg.cooldownMs - elapsed) : 0;
-
-    const currentStreak = Math.max(0, s.timers.dailyStreak || 0);
-    const streakBroken = last > 0 && elapsed > cfg.streakBreakMs;
-    const effectiveStreak = streakBroken ? 0 : currentStreak;
-    const totalDays = cfg.rewards.length || 7;
-    const nextDay = (effectiveStreak % totalDays) + 1;
-    const rawTier = cfg.rewards[nextDay - 1] || cfg.rewards[0];
-
-    const reward = {};
-    if (rawTier.MC > 0) reward.MC = rawTier.MC;
-    if (rawTier.CR > 0) reward.CR = rawTier.CR;
-    if (rawTier.NV > 0) reward.NV = rawTier.NV;
-    const seasonalActive = isSeasonalEventActive();
-    if (seasonalActive && rawTier.ST > 0) {
-      reward.ST = rawTier.ST;
-    }
-
-    return {
-      ready: !clockTampered && remainingMs === 0,
-      remainingMs,
-      currentStreak: effectiveStreak,
-      nextDay,
-      streakBroken,
-      reward,
-      seasonalActive,
-      allDays: cfg.rewards,
-      clockTampered
-    };
-  }
-
-  function claimDaily() {
-    const State = getStateMod();
-    if (!State) return { ok: false, errorCode: 'STATE_UNAVAILABLE' };
-    if (State.isTabLocked()) return { ok: false, errorCode: 'TAB_LOCKED' };
-
-    const now = Date.now();
-    const status = getDailyStatus(now);
-    if (status.clockTampered) return { ok: false, errorCode: 'CLOCK_TAMPERED' };
-    if (!status.ready) return { ok: false, errorCode: 'COOLDOWN', remainingMs: status.remainingMs };
-
-    const newStreak = status.currentStreak + 1;
-    const xpReward = 20 + status.nextDay * 6;
-
-    const tx = transact({
-      credit: status.reward,
-      xp: xpReward,
-      reason: 'bonus_daily',
-      backup: true,
-      history: { type: 'bonus_daily', day: status.nextDay, streak: newStreak, reward: status.reward },
-      onMutate: (s) => {
-        s.timers.lastDailyAt = now;
-        s.timers.dailyStreak = newStreak;
-      }
-    });
-
-    if (!tx.ok) return tx;
-    emitEconomyEvent('rewardClaimed', { kind: 'daily', day: status.nextDay, streak: newStreak, reward: status.reward });
-    return { ok: true, day: status.nextDay, streak: newStreak, reward: status.reward, xp: tx.xp };
-  }
-
-  function getBailoutStatus(now = Date.now()) {
-    const Cat = getCatalog();
-    const State = getStateMod();
-    const s = getState();
-    const cfg = Cat && Cat.ECONOMY_CONFIG && Cat.ECONOMY_CONFIG.bailout;
-    if (!s || !cfg) return { eligible: false, ready: false, remainingMs: 0, reward: {}, clockTampered: false };
-
-    const clockTampered = State ? State.isClockTampered() : false;
-    const netWorthMc = getNetWorthMc();
-    const hasActiveSession = Boolean(s.activeSession);
-    const todayKey = getLocalDayKey(now);
-    const usedToday = s.timers.bailoutDayKey === todayKey ? (s.timers.bailoutCountToday || 0) : 0;
-
-    const last = s.timers.lastBailoutAt || 0;
-    const remainingMs = last > 0 ? Math.max(0, cfg.cooldownMs - Math.max(0, now - last)) : 0;
-
-    let blockReason = null;
-    if (clockTampered) blockReason = 'CLOCK_TAMPERED';
-    else if (hasActiveSession) blockReason = 'ACTIVE_SESSION';
-    else if (netWorthMc >= cfg.maxNetWorthMc) blockReason = 'NET_WORTH_TOO_HIGH';
-    else if (usedToday >= cfg.maxPerDay) blockReason = 'DAILY_LIMIT';
-    else if (remainingMs > 0) blockReason = 'COOLDOWN';
-
-    return {
-      eligible: netWorthMc < cfg.maxNetWorthMc && !hasActiveSession,
-      ready: blockReason === null,
-      blockReason,
-      remainingMs,
-      netWorthMc,
-      maxNetWorthMc: cfg.maxNetWorthMc,
-      usedToday,
-      maxPerDay: cfg.maxPerDay,
-      reward: { ...(cfg.reward || { MC: 150 }) },
-      clockTampered
-    };
-  }
-
-  function claimBailout() {
-    const State = getStateMod();
-    if (!State) return { ok: false, errorCode: 'STATE_UNAVAILABLE' };
-    if (State.isTabLocked()) return { ok: false, errorCode: 'TAB_LOCKED' };
-
-    const now = Date.now();
-    const status = getBailoutStatus(now);
-    if (!status.ready) {
+    const status = getBonusStatus();
+    if (status.clockTamper) return { ok: false, errorCode: 'CLOCK_TAMPER' };
+    if (!status.hourly.ready) {
       return {
         ok: false,
-        errorCode: status.blockReason || 'NOT_ELIGIBLE',
-        remainingMs: status.remainingMs,
-        netWorthMc: status.netWorthMc,
-        maxNetWorthMc: status.maxNetWorthMc
+        errorCode: 'COOLDOWN',
+        time: window.VaultI18n ? window.VaultI18n.formatDuration(status.hourly.remainingMs) : ''
       };
     }
 
-    const todayKey = getLocalDayKey(now);
+    const now = Date.now();
+    const rewards = status.hourly.rewards;
     const tx = transact({
-      credit: status.reward,
+      credit: rewards,
+      xp: 12,
+      reason: 'bonus_hourly',
+      immediate: true,
+      backup: true,
+      history: { type: 'bonus_hourly', rewards },
+      onMutate: (st) => {
+        st.timers.lastHourlyAt = Math.max(st.timers.lastHourlyAt || 0, now);
+        return true;
+      }
+    });
+
+    if (!tx.ok) return tx;
+    return { ok: true, rewards, status: getBonusStatus() };
+  }
+
+  function claimDaily() {
+    const status = getBonusStatus();
+    if (status.clockTamper) return { ok: false, errorCode: 'CLOCK_TAMPER' };
+    if (!status.daily.ready) {
+      return {
+        ok: false,
+        errorCode: 'COOLDOWN',
+        time: window.VaultI18n ? window.VaultI18n.formatDuration(status.daily.remainingMs) : ''
+      };
+    }
+
+    const now = Date.now();
+    const rewards = status.daily.rewards;
+    const nextDay = status.daily.nextDay;
+
+    const tx = transact({
+      credit: rewards,
+      xp: 35 + Math.min(120, nextDay * 4),
+      reason: 'bonus_daily',
+      immediate: true,
+      backup: true,
+      history: { type: 'bonus_daily', day: nextDay, rewards },
+      onMutate: (st) => {
+        st.timers.lastDailyAt = Math.max(st.timers.lastDailyAt || 0, now);
+        st.timers.dailyStreak = nextDay;
+        return true;
+      }
+    });
+
+    if (!tx.ok) return tx;
+    return { ok: true, day: nextDay, rewards, isMilestone: status.daily.isMilestone, status: getBonusStatus() };
+  }
+
+  function claimBailout() {
+    const status = getBonusStatus();
+    if (status.clockTamper) return { ok: false, errorCode: 'CLOCK_TAMPER' };
+    if (!status.bailout.eligible) return { ok: false, errorCode: 'UNKNOWN' };
+    if (!status.bailout.ready) {
+      return {
+        ok: false,
+        errorCode: 'COOLDOWN',
+        time: window.VaultI18n ? window.VaultI18n.formatDuration(status.bailout.remainingMs) : ''
+      };
+    }
+
+    const now = Date.now();
+    const rewards = status.bailout.rewards;
+    const tx = transact({
+      credit: rewards,
+      xp: 4,
       reason: 'bonus_bailout',
+      immediate: true,
       backup: true,
-      trackStats: false,
-      history: { type: 'bonus_bailout', reward: status.reward },
-      onMutate: (s) => {
-        s.timers.lastBailoutAt = now;
-        if (s.timers.bailoutDayKey !== todayKey) {
-          s.timers.bailoutDayKey = todayKey;
-          s.timers.bailoutCountToday = 1;
-        } else {
-          s.timers.bailoutCountToday = (s.timers.bailoutCountToday || 0) + 1;
-        }
+      history: { type: 'bonus_bailout', rewards },
+      onMutate: (st) => {
+        st.timers.lastBailoutAt = Math.max(st.timers.lastBailoutAt || 0, now);
+        return true;
       }
     });
 
     if (!tx.ok) return tx;
-    emitEconomyEvent('rewardClaimed', { kind: 'bailout', reward: status.reward });
-    return { ok: true, reward: status.reward };
+    return { ok: true, rewards, status: getBonusStatus() };
   }
 
-  function getRewardsSummary(now = Date.now()) {
-    const hourly = getHourlyStatus(now);
-    const daily = getDailyStatus(now);
-    const bailout = getBailoutStatus(now);
-    const seasonal = getActiveSeasonInfo();
-    return {
-      hourly,
-      daily,
-      bailout,
-      seasonal,
-      anyReady: Boolean(hourly.ready || daily.ready || bailout.ready)
-    };
-  }
-
-  // --- KUŹNIA WALUT (TRANSMUTACJA Z RYZYKIEM + KANTOR 100%) ---
-  function getForgeRecipes() {
+  // --- KUŹNIA WALUT (KANTOR 100% + TRANSMUTACJA Z RYZYKIEM) ---
+  function executeForge(recipeId, multiplier = 1) {
     const Cat = getCatalog();
-    const src = (Cat && Cat.FORGE_RECIPES) || { transmute: [], exchange: [] };
-    return {
-      transmute: src.transmute.slice(),
-      exchange: src.exchange.slice()
-    };
-  }
+    const Rng = window.VaultRng;
+    const s = getState();
+    if (!Cat || !Rng || !s) return { ok: false, errorCode: 'UNKNOWN' };
 
-  function findTransmuteRecipe(recipeId) {
-    const Cat = getCatalog();
-    const list = (Cat && Cat.FORGE_RECIPES && Cat.FORGE_RECIPES.transmute) || [];
-    return list.find((r) => r.id === recipeId) || null;
-  }
+    const recipe = Cat.getForgeRecipe(recipeId);
+    if (!recipe) return { ok: false, errorCode: 'UNKNOWN' };
 
-  function findExchangeRecipe(recipeId) {
-    const Cat = getCatalog();
-    const list = (Cat && Cat.FORGE_RECIPES && Cat.FORGE_RECIPES.exchange) || [];
-    return list.find((r) => r.id === recipeId) || null;
-  }
-
-  function previewTransmute(recipeId, options = {}) {
-    const recipe = findTransmuteRecipe(recipeId);
-    if (!recipe) return null;
-
-    const mult = Math.max(1, Math.min(MAX_FORGE_MULTIPLIER, Math.floor(Number(options.multiplier) || 1)));
-    const useStabilizer = Boolean(options.useStabilizer && recipe.stabilizerCostSh > 0 && recipe.stabilizerBonusPct > 0);
-
-    const fromAmount = recipe.fromAmount * mult;
-    const toAmount = recipe.toAmount * mult;
-    const stabilizerCostSh = useStabilizer ? recipe.stabilizerCostSh * mult : 0;
-    const failShards = Math.max(1, (recipe.failShards || 0) * mult);
-    const chancePct = Math.min(
-      MAX_TRANSMUTE_CHANCE,
-      recipe.baseChancePct + (useStabilizer ? recipe.stabilizerBonusPct : 0)
-    );
-
-    const costs = { [recipe.fromCurrency]: fromAmount };
-    if (stabilizerCostSh > 0) {
-      costs.SH = (costs.SH || 0) + stabilizerCostSh;
+    if ((s.level || 1) < (recipe.minLevel || 1)) {
+      return { ok: false, errorCode: 'LEVEL_REQUIRED', lvl: recipe.minLevel };
     }
 
-    return {
-      recipe,
-      multiplier: mult,
-      useStabilizer,
-      fromCurrency: recipe.fromCurrency,
-      fromAmount,
-      toCurrency: recipe.toCurrency,
-      toAmount,
-      stabilizerCostSh,
-      stabilizerBonusPct: recipe.stabilizerBonusPct || 0,
-      chancePct,
-      failShards,
-      costs,
-      affordable: canAfford(costs),
-      xp: (recipe.xp || 10) * mult
-    };
-  }
-
-  function transmute(recipeId, options = {}) {
-    const Rng = getRng();
-    if (!Rng) return { ok: false, errorCode: 'RNG_UNAVAILABLE' };
-
-    const preview = previewTransmute(recipeId, options);
-    if (!preview) return { ok: false, errorCode: 'INVALID_RECIPE' };
-    if (!preview.affordable) {
-      const missing = Object.keys(preview.costs).find((c) => getBalance(c) < preview.costs[c]) || preview.fromCurrency;
-      return { ok: false, errorCode: 'INSUFFICIENT_FUNDS', currency: missing };
-    }
-
-    const rollResult = Rng.rollTargetPercent(preview.chancePct);
-    const won = rollResult.won;
-
-    const creditMap = won
-      ? { [preview.toCurrency]: preview.toAmount }
-      : { SH: preview.failShards };
-
-    const tx = transact({
-      spend: preview.costs,
-      credit: creditMap,
-      xp: won ? preview.xp : Math.max(2, Math.floor(preview.xp * 0.35)),
-      statsDelta: won ? { forgeSuccess: 1 } : { forgeFail: 1 },
-      reason: won ? 'forge_transmute_win' : 'forge_transmute_fail',
-      backup: true,
-      history: {
-        type: 'forge_transmute',
-        recipeId: preview.recipe.id,
-        won,
-        chancePct: preview.chancePct,
-        roll: rollResult.roll,
-        spent: preview.costs,
-        received: creditMap
-      }
+    const mult = [1, 5, 10].includes(Number(multiplier)) ? Number(multiplier) : 1;
+    const totalCost = {};
+    Object.keys(recipe.cost).forEach((cur) => {
+      totalCost[cur] = recipe.cost[cur] * mult;
     });
 
-    if (!tx.ok) return tx;
-
-    const payload = {
-      ok: true,
-      won,
-      chancePct: preview.chancePct,
-      roll: rollResult.roll,
-      spent: preview.costs,
-      received: creditMap,
-      toCurrency: preview.toCurrency,
-      toAmount: won ? preview.toAmount : 0,
-      shardsRecovered: won ? 0 : preview.failShards,
-      xp: tx.xp
-    };
-    emitEconomyEvent('forgeTransmute', payload);
-    return payload;
-  }
-
-  function previewExchange(recipeId, options = {}) {
-    const recipe = findExchangeRecipe(recipeId);
-    if (!recipe) return null;
-
-    const mult = Math.max(1, Math.min(MAX_FORGE_MULTIPLIER, Math.floor(Number(options.multiplier) || 1)));
-    const fromAmount = recipe.fromAmount * mult;
-    const toAmount = recipe.toAmount * mult;
-    const costs = { [recipe.fromCurrency]: fromAmount };
-
-    return {
-      recipe,
-      multiplier: mult,
-      fromCurrency: recipe.fromCurrency,
-      fromAmount,
-      toCurrency: recipe.toCurrency,
-      toAmount,
-      costs,
-      affordable: canAfford(costs),
-      xp: (recipe.xp || 8) * mult
-    };
-  }
-
-  function exchange(recipeId, options = {}) {
-    const preview = previewExchange(recipeId, options);
-    if (!preview) return { ok: false, errorCode: 'INVALID_RECIPE' };
-    if (!preview.affordable) {
-      return { ok: false, errorCode: 'INSUFFICIENT_FUNDS', currency: preview.fromCurrency };
+    if (!canAfford(totalCost)) {
+      const missingCur = Object.keys(totalCost).find((cur) => getBalance(cur) < totalCost[cur]) || 'MC';
+      return { ok: false, errorCode: 'INSUFFICIENT_FUNDS', currency: missingCur };
     }
 
-    const received = { [preview.toCurrency]: preview.toAmount };
+    let wins = 0;
+    let totalFailShards = 0;
+    const received = {};
+
+    for (let i = 0; i < mult; i++) {
+      const okRoll = recipe.mode === 'exchange' || recipe.chancePct >= 100
+        ? true
+        : Rng.chance(recipe.chancePct);
+
+      if (okRoll) {
+        wins++;
+        Object.keys(recipe.reward).forEach((cur) => {
+          received[cur] = (received[cur] || 0) + recipe.reward[cur];
+        });
+      } else if (recipe.failShards > 0) {
+        totalFailShards += recipe.failShards;
+      }
+    }
+
+    if (totalFailShards > 0) {
+      received.SH = (received.SH || 0) + totalFailShards;
+    }
+
     const tx = transact({
-      spend: preview.costs,
+      spend: totalCost,
       credit: received,
-      xp: preview.xp,
-      reason: 'forge_exchange',
-      backup: true,
-      history: {
-        type: 'forge_exchange',
-        recipeId: preview.recipe.id,
-        spent: preview.costs,
-        received
+      xp: wins * 6 + (mult - wins) * 2,
+      reason: `forge_${recipe.mode}`,
+      immediate: true,
+      backup: mult >= 5,
+      history: { type: 'forge', recipeId: recipe.id, tries: mult, wins, received }
+    });
+
+    if (!tx.ok) return tx;
+    return {
+      ok: true,
+      recipe,
+      tries: mult,
+      wins,
+      received,
+      failShards: totalFailShards
+    };
+  }
+
+  // --- GRA RATUNKOWA AIM-CLICKER (TYLKO DLA PUSTEGO / BARDZO NISKIEGO KONTA) ---
+  function getRescueStatus() {
+    const s = getState();
+    const tc = getTimeCheck();
+    if (!s) {
+      return { eligible: false, remainingCapMc: 0, capMc: RESCUE_WINDOW_CAP_MC, maxNetWorthMc: RESCUE_MAX_NETWORTH_MC, resetInMs: 0, clockTamper: tc.clockTamper };
+    }
+
+    const netWorth = getNetWorthMc(s);
+    const eligible = !tc.clockTamper && netWorth < RESCUE_MAX_NETWORTH_MC;
+    const winStart = s.timers.rescueWindowStart || 0;
+    const elapsed = winStart > 0 ? Math.max(0, tc.now - winStart) : RESCUE_WINDOW_MS;
+    const windowActive = winStart > 0 && elapsed < RESCUE_WINDOW_MS;
+    const earnedInWindow = windowActive ? (s.timers.rescueEarnedWindow || 0) : 0;
+    const remainingCapMc = Math.max(0, RESCUE_WINDOW_CAP_MC - earnedInWindow);
+    const resetInMs = windowActive ? Math.max(0, RESCUE_WINDOW_MS - elapsed) : 0;
+
+    return {
+      eligible,
+      netWorth,
+      maxNetWorthMc: RESCUE_MAX_NETWORTH_MC,
+      capMc: RESCUE_WINDOW_CAP_MC,
+      earnedInWindow,
+      remainingCapMc,
+      resetInMs,
+      clockTamper: tc.clockTamper
+    };
+  }
+
+  function claimRescueHit(targetType = 'standard') {
+    const tc = getTimeCheck();
+    if (tc.clockTamper) return { ok: false, errorCode: 'CLOCK_TAMPER' };
+
+    const st = getState();
+    if (!st) return { ok: false, errorCode: 'UNKNOWN' };
+
+    const status = getRescueStatus();
+    if (!status.eligible) {
+      return { ok: false, errorCode: 'RESCUE_NOT_ELIGIBLE', max: RESCUE_MAX_NETWORTH_MC };
+    }
+
+    // Anty-autoclicker: minimalny odstęp między trafieniami
+    const now = Date.now();
+    if (st.timers.lastRescueAt && (now - st.timers.lastRescueAt) < RESCUE_MIN_HIT_INTERVAL_MS) {
+      return { ok: false, errorCode: 'BUSY' };
+    }
+
+    if (status.remainingCapMc <= 0) {
+      return { ok: false, errorCode: 'RESCUE_LIMIT', resetInMs: status.resetInMs };
+    }
+
+    let credit = {};
+    let mcEquivalent = 0;
+
+    if (targetType === 'micro') {
+      // Bardzo rzadki mikro-cel: szansa na walutę premium (Kredyt / rzadko Odłamki / ultra rzadko Rdzeń Nova)
+      const roll = window.VaultRng ? window.VaultRng.rollPercent() : 50;
+      if (roll < 6) {
+        credit = { NV: 1 };
+        mcEquivalent = 40; // liczone ulgowo w limicie okna, ale tylko z mikro-celu
+      } else if (roll < 42) {
+        credit = { CR: 1 };
+        mcEquivalent = 20;
+      } else {
+        credit = { SH: 8, MC: 10 };
+        mcEquivalent = 15;
+      }
+    } else if (targetType === 'small') {
+      const gain = Math.min(status.remainingCapMc, 4);
+      credit = { MC: gain };
+      mcEquivalent = gain;
+    } else {
+      const gain = Math.min(status.remainingCapMc, 1);
+      credit = { MC: gain };
+      mcEquivalent = gain;
+    }
+
+    const tx = transact({
+      credit,
+      xp: targetType === 'micro' ? 8 : (targetType === 'small' ? 2 : 1),
+      reason: 'rescue_aim_hit',
+      immediate: true,
+      backup: targetType === 'micro',
+      onMutate: (s) => {
+        const winStart = s.timers.rescueWindowStart || 0;
+        if (!winStart || (now - winStart) >= RESCUE_WINDOW_MS) {
+          s.timers.rescueWindowStart = now;
+          s.timers.rescueEarnedWindow = mcEquivalent;
+        } else {
+          s.timers.rescueEarnedWindow = (s.timers.rescueEarnedWindow || 0) + mcEquivalent;
+        }
+        s.timers.lastRescueAt = now;
+        return true;
       }
     });
 
     if (!tx.ok) return tx;
-
-    const payload = {
+    return {
       ok: true,
-      spent: preview.costs,
-      received,
-      toCurrency: preview.toCurrency,
-      toAmount: preview.toAmount,
-      xp: tx.xp
+      credit,
+      targetType,
+      status: getRescueStatus()
     };
-    emitEconomyEvent('forgeExchange', payload);
-    return payload;
   }
 
-  function subscribe(cb) {
-    if (typeof cb === 'function') eventListeners.add(cb);
-    return () => eventListeners.delete(cb);
-  }
-
-  window.VaultModules.Economy = {
+  window.VaultEconomy = Object.freeze({
+    on,
     getBalance,
     getAllBalances,
-    toMcValue,
     canAfford,
-    getWalletsValueMc,
-    getInventoryValueMc,
+    toMcValue,
+    xpRequiredForLevel,
     getNetWorthMc,
-    getXpRequired,
-    getLevelProgress,
     transact,
-    spend,
-    spendMulti,
-    credit,
-    creditMulti,
-    addXp,
-    getActiveSeasonInfo,
+    getTimeCheck,
+    getSeasonalEventInfo,
     isSeasonalEventActive,
-    getHourlyStatus,
+    getBonusStatus,
     claimHourly,
-    getDailyStatus,
     claimDaily,
-    getBailoutStatus,
     claimBailout,
-    getRewardsSummary,
-    getForgeRecipes,
-    previewTransmute,
-    transmute,
-    previewExchange,
-    exchange,
-    subscribe
-  };
+    executeForge,
+    getRescueStatus,
+    claimRescueHit
+  });
 })();
