@@ -1,83 +1,71 @@
 /* ==========================================================================
-   MECEPY VAULT — Etap 5 (1/4): Moduł Mines (Saper 5×5 z ochroną sesji F5)
+   MECEPY VAULT v2 — Moduł Mines (Saper 5×5, ochrona sesji F5, Hold-to-Confirm)
    Rejestracja: window.MecepyVault.registerGame({ id: 'mines', category: 'games' })
-   Zależności: window.MecepyVault (Etap 1 + Etap 2)
+   Zależności: window.MecepyVault (v2)
    ========================================================================== */
 (function () {
   'use strict';
 
   const MINES_DICT = {
     pl: {
-      'mines.currency': 'Waluta stawki',
-      'mines.bet': 'Stawka',
-      'mines.mineCount': 'Liczba min',
-      'mines.gemsLeft': 'Pozostałe klejnoty',
-      'mines.currentMult': 'Aktualny mnożnik',
-      'mines.nextMult': 'Następne pole',
-      'mines.nextChance': 'Szansa trafienia',
-      'mines.currentPayout': 'Do wypłaty',
-      'mines.btnStart': 'Rozpocznij grę',
-      'mines.btnStartHold': 'Przytrzymaj, aby zagrać',
-      'mines.btnCashout': 'Wypłać {amount}',
-      'mines.btnPickRandom': 'Losowe pole (R)',
-      'mines.resumed': 'Wznowiono aktywną rundę Mines',
-      'mines.winBanner': 'Wypłacono +{payout} ({mult}×)!',
-      'mines.perfectBanner': 'Plansza wyczyszczona! Wygrana +{payout} ({mult}×)!',
-      'mines.boomBanner': 'Trafiono minę — stawka utracona.',
-      'mines.pickFirst': 'Odkryj przynajmniej 1 bezpieczne pole, aby wypłacić.',
-      'mines.zeroProfitWarn': 'Przy tej stawce wypłata jest równa stawce — odkryj kolejne pole dla zysku.',
-      'mines.recent': 'Ostatnie rundy',
-      'mines.noRecent': 'Brak rozegranych rund w tej sesji.',
-      'mines.minBetErr': 'Minimalna stawka dla {cur} to {min}.',
-      'mines.rulesHint': 'Odkrywaj bezpieczne pola, aby podbijać mnożnik. Wypłać w dowolnym momencie przed trafieniem w minę.'
+      'mn.currency': 'Waluta stawki',
+      'mn.bet': 'Stawka',
+      'mn.minesCount': 'Liczba min (1–24)',
+      'mn.currentMult': 'Mnożnik',
+      'mn.nextMult': 'Następne pole',
+      'mn.gemsLeft': 'Bezpieczne pola',
+      'mn.btnStart': 'Rozpocznij rundę',
+      'mn.btnStartHold': 'Przytrzymaj, aby zagrać',
+      'mn.btnCashout': 'Wypłać {amount}',
+      'mn.btnRandom': 'Losowe pole (R)',
+      'mn.resumed': 'Wznowiono aktywną planszę Mines',
+      'mn.winBanner': 'Wypłacono +{payout} ({mult}×)!',
+      'mn.clearBanner': 'PLANSZA WYCZYSZCZONA! Wygrana +{payout} ({mult}×)!',
+      'mn.boomBanner': 'Mina! Stawka została utracona.',
+      'mn.recent': 'Ostatnie rundy',
+      'mn.noRecent': 'Brak rozegranych rund w tej sesji.',
+      'mn.minBetErr': 'Minimalna stawka dla {cur} to {min}.',
+      'mn.hint': 'Odsłaniaj pola 5×5 unikając min. Wypłać wygraną w dowolnym momencie (klawisz R: losowe pole).'
     },
     en: {
-      'mines.currency': 'Bet currency',
-      'mines.bet': 'Stake',
-      'mines.mineCount': 'Mines count',
-      'mines.gemsLeft': 'Gems left',
-      'mines.currentMult': 'Current multiplier',
-      'mines.nextMult': 'Next tile',
-      'mines.nextChance': 'Hit chance',
-      'mines.currentPayout': 'Cashout value',
-      'mines.btnStart': 'Start game',
-      'mines.btnStartHold': 'Hold to start',
-      'mines.btnCashout': 'Cash out {amount}',
-      'mines.btnPickRandom': 'Random tile (R)',
-      'mines.resumed': 'Active Mines round resumed',
-      'mines.winBanner': 'Cashed out +{payout} ({mult}×)!',
-      'mines.perfectBanner': 'Board cleared! Won +{payout} ({mult}×)!',
-      'mines.boomBanner': 'Hit a mine — stake lost.',
-      'mines.pickFirst': 'Reveal at least 1 safe tile to cash out.',
-      'mines.zeroProfitWarn': 'Payout equals stake at this step — reveal another tile for profit.',
-      'mines.recent': 'Recent rounds',
-      'mines.noRecent': 'No rounds played in this session yet.',
-      'mines.minBetErr': 'Minimum bet for {cur} is {min}.',
-      'mines.rulesHint': 'Reveal safe tiles to grow the multiplier. Cash out anytime before hitting a mine.'
+      'mn.currency': 'Bet currency',
+      'mn.bet': 'Stake',
+      'mn.minesCount': 'Mines count (1–24)',
+      'mn.currentMult': 'Multiplier',
+      'mn.nextMult': 'Next tile',
+      'mn.gemsLeft': 'Safe tiles left',
+      'mn.btnStart': 'Start round',
+      'mn.btnStartHold': 'Hold to start',
+      'mn.btnCashout': 'Cash out {amount}',
+      'mn.btnRandom': 'Random tile (R)',
+      'mn.resumed': 'Active Mines board resumed',
+      'mn.winBanner': 'Cashed out +{payout} ({mult}×)!',
+      'mn.clearBanner': 'BOARD CLEARED! Won +{payout} ({mult}×)!',
+      'mn.boomBanner': 'Hit a mine! Stake lost.',
+      'mn.recent': 'Recent rounds',
+      'mn.noRecent': 'No rounds played in this session yet.',
+      'mn.minBetErr': 'Minimum bet for {cur} is {min}.',
+      'mn.hint': 'Reveal safe tiles on the 5×5 board. Cash out anytime (R key: random tile).'
     },
     es: {
-      'mines.currency': 'Moneda de apuesta',
-      'mines.bet': 'Apuesta',
-      'mines.mineCount': 'Número de minas',
-      'mines.gemsLeft': 'Gemas restantes',
-      'mines.currentMult': 'Multiplicador actual',
-      'mines.nextMult': 'Siguiente casilla',
-      'mines.nextChance': 'Probabilidad',
-      'mines.currentPayout': 'A retirar',
-      'mines.btnStart': 'Iniciar partida',
-      'mines.btnStartHold': 'Mantén para jugar',
-      'mines.btnCashout': 'Retirar {amount}',
-      'mines.btnPickRandom': 'Casilla aleatoria (R)',
-      'mines.resumed': 'Partida de Minas reanudada',
-      'mines.winBanner': '¡Retiraste +{payout} ({mult}×)!',
-      'mines.perfectBanner': '¡Tablero completado! Ganaste +{payout} ({mult}×)!',
-      'mines.boomBanner': 'Pisaste una mina — apuesta perdida.',
-      'mines.pickFirst': 'Descubre al menos 1 casilla segura para retirar.',
-      'mines.zeroProfitWarn': 'El pago iguala la apuesta — descubre otra casilla para ganar.',
-      'mines.recent': 'Rondas recientes',
-      'mines.noRecent': 'Sin rondas jugadas en esta sesión.',
-      'mines.minBetErr': 'La apuesta mínima para {cur} es {min}.',
-      'mines.rulesHint': 'Descubre casillas seguras para aumentar el multiplicador. Retira antes de pisar una mina.'
+      'mn.currency': 'Moneda de apuesta',
+      'mn.bet': 'Apuesta',
+      'mn.minesCount': 'Número de minas (1–24)',
+      'mn.currentMult': 'Multiplicador',
+      'mn.nextMult': 'Siguiente casilla',
+      'mn.gemsLeft': 'Casillas seguras',
+      'mn.btnStart': 'Empezar ronda',
+      'mn.btnStartHold': 'Mantén para empezar',
+      'mn.btnCashout': 'Retirar {amount}',
+      'mn.btnRandom': 'Casilla aleatoria (R)',
+      'mn.resumed': 'Tablero activo de Minas reanudado',
+      'mn.winBanner': '¡Retiraste +{payout} ({mult}×)!',
+      'mn.clearBanner': '¡TABLERO COMPLETADO! Ganaste +{payout} ({mult}×)!',
+      'mn.boomBanner': '¡Mina! Apuesta perdida.',
+      'mn.recent': 'Rondas recientes',
+      'mn.noRecent': 'Sin rondas en esta sesión.',
+      'mn.minBetErr': 'La apuesta mínima para {cur} es {min}.',
+      'mn.hint': 'Descubre casillas seguras en el tablero 5×5 y retira antes de pisar una mina.'
     }
   };
 
@@ -86,17 +74,9 @@
     const style = document.createElement('style');
     style.id = 'vaultModMinesStyles';
     style.textContent = `
-      .vm-sidebar {
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-      }
-      .vm-field {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-      }
-      .vm-field-head {
+      .vmn-sidebar { display: flex; flex-direction: column; gap: 12px; }
+      .vmn-field { display: flex; flex-direction: column; gap: 6px; }
+      .vmn-field-head {
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -104,211 +84,142 @@
         font-size: 0.74rem;
         color: var(--v-text-muted);
       }
-      .vm-preset-row {
+      .vmn-presets {
         display: grid;
         grid-template-columns: repeat(6, minmax(0, 1fr));
         gap: 5px;
       }
-      .vm-preset-btn {
-        padding: 6px 2px;
-        border-radius: 7px;
-        background: rgba(255, 255, 255, 0.035);
+      .vmn-preset-btn {
+        padding: 6px 4px;
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.04);
         border: 1px solid var(--v-border);
         color: var(--v-text-secondary);
         font-family: inherit;
-        font-size: 0.75rem;
+        font-size: 0.74rem;
         font-weight: 700;
         cursor: pointer;
-        transition: all 0.15s ease;
+        transition: all 0.14s ease;
       }
-      .vm-preset-btn:hover:not(:disabled) {
-        border-color: var(--v-border-hover);
-        color: var(--v-text);
-      }
-      .vm-preset-btn.active {
-        background: var(--v-accent);
-        border-color: var(--v-accent);
-        color: var(--v-accent-contrast);
-      }
-      .vm-preset-btn:disabled {
-        opacity: 0.45;
-        cursor: not-allowed;
-      }
+      .vmn-preset-btn:hover:not(:disabled) { border-color: var(--v-border-hover); color: var(--v-text); }
+      .vmn-preset-btn.active { background: var(--v-accent); border-color: var(--v-accent); color: var(--v-accent-contrast); }
+      .vmn-preset-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
-      /* Statystyki na żywo nad planszą */
-      .vm-hud-strip {
-        width: 100%;
+      .vmn-hud {
+        width: min(440px, 100%);
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 8px;
       }
-      .vm-hud-cell {
-        padding: 10px 12px;
-        border-radius: var(--v-radius-sm);
+      .vmn-hud-cell {
+        padding: 10px 8px;
+        border-radius: 10px;
         background: rgba(255, 255, 255, 0.03);
         border: 1px solid var(--v-border);
+        text-align: center;
         display: flex;
         flex-direction: column;
         gap: 2px;
-        text-align: center;
       }
-      .vm-hud-cell span {
-        font-size: 0.68rem;
+      .vmn-hud-cell span {
+        font-size: 0.65rem;
         text-transform: uppercase;
         letter-spacing: 0.08em;
         color: var(--v-text-muted);
       }
-      .vm-hud-cell strong {
-        font-size: 1.02rem;
+      .vmn-hud-cell strong {
+        font-size: 1rem;
         font-weight: 800;
         font-variant-numeric: tabular-nums;
-        color: var(--v-text);
       }
 
-      /* Plansza 5x5 */
-      .vm-board {
+      .vmn-board {
+        width: min(420px, 100%);
         display: grid;
         grid-template-columns: repeat(5, minmax(0, 1fr));
-        gap: 9px;
-        width: min(410px, 100%);
-        user-select: none;
-        -webkit-user-select: none;
+        gap: 8px;
+        padding: 12px;
+        border-radius: 16px;
+        background: linear-gradient(165deg, #171e2e 0%, #090d16 100%);
+        border: 1.5px solid var(--v-border-strong);
+        box-shadow: 0 22px 44px -22px rgba(0, 0, 0, 0.95);
       }
-      .vm-tile {
-        position: relative;
+      .vmn-tile {
         aspect-ratio: 1 / 1;
-        border-radius: 12px;
-        background: linear-gradient(160deg, rgba(255, 255, 255, 0.06), rgba(13, 17, 26, 0.96));
-        border: 1px solid var(--v-border-strong);
-        box-shadow: 0 5px 0 rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        border-radius: 10px;
+        background: linear-gradient(160deg, #232d42 0%, #111726 100%);
+        border: 1.5px solid rgba(255, 255, 255, 0.14);
+        box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45);
+        color: var(--v-text-muted);
+        font-family: inherit;
+        font-size: 1.2rem;
+        font-weight: 800;
+        cursor: pointer;
         display: grid;
         place-items: center;
-        font-size: 1.55rem;
-        color: var(--v-text-muted);
-        cursor: pointer;
-        padding: 0;
-        font-family: inherit;
-        transition: transform 0.14s var(--v-ease), background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, opacity 0.2s ease;
+        transition: transform 0.14s var(--v-ease), border-color 0.15s ease, background 0.15s ease;
       }
-      .vm-tile:hover:not(:disabled) {
+      .vmn-tile:hover:not(:disabled) {
         transform: translateY(-2px);
         border-color: var(--v-accent);
-        background: linear-gradient(160deg, rgba(255, 255, 255, 0.11), rgba(18, 24, 36, 0.98));
-        box-shadow: 0 7px 0 rgba(0, 0, 0, 0.5), 0 0 18px -8px var(--v-accent);
+        background: linear-gradient(160deg, rgba(56, 189, 248, 0.22), #151e30);
       }
-      .vm-tile:active:not(:disabled) {
-        transform: translateY(2px);
-        box-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
-      }
-      .vm-tile:disabled {
-        cursor: default;
-      }
-
-      .vm-tile.is-safe {
-        background: radial-gradient(circle at 50% 35%, rgba(52, 211, 153, 0.28), rgba(10, 22, 20, 0.96));
-        border-color: rgba(52, 211, 153, 0.72);
+      .vmn-tile:disabled { cursor: default; }
+      .vmn-tile.is-safe {
+        background: radial-gradient(circle at 50% 35%, rgba(52, 211, 153, 0.3), rgba(9, 26, 20, 0.96));
+        border-color: rgba(52, 211, 153, 0.78);
         color: #34d399;
-        text-shadow: 0 0 18px rgba(52, 211, 153, 0.85);
-        box-shadow: 0 2px 0 rgba(0, 0, 0, 0.4), inset 0 0 20px rgba(52, 211, 153, 0.16);
+        box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4), inset 0 0 18px rgba(52, 211, 153, 0.22);
         transform: translateY(1px);
-        animation: vmPopSafe 0.28s var(--v-ease);
       }
-      .vm-tile.is-boom {
-        background: radial-gradient(circle at 50% 35%, rgba(248, 113, 113, 0.36), rgba(32, 10, 14, 0.96));
-        border-color: rgba(248, 113, 113, 0.85);
+      .vmn-tile.is-mine-hit {
+        background: radial-gradient(circle at 50% 35%, rgba(248, 113, 113, 0.4), rgba(34, 9, 14, 0.96));
+        border-color: rgba(248, 113, 113, 0.9);
         color: #f87171;
-        text-shadow: 0 0 20px rgba(248, 113, 113, 0.95);
-        box-shadow: 0 0 24px -6px rgba(248, 113, 113, 0.75);
-        transform: translateY(1px);
-        animation: vmPopBoom 0.34s var(--v-ease);
+        box-shadow: 0 0 22px -6px rgba(248, 113, 113, 0.8);
       }
-      .vm-tile.is-reveal-safe {
-        background: rgba(52, 211, 153, 0.06);
-        border-color: rgba(52, 211, 153, 0.22);
-        color: rgba(52, 211, 153, 0.52);
+      .vmn-tile.is-reveal-mine {
+        background: rgba(248, 113, 113, 0.1);
+        border-color: rgba(248, 113, 113, 0.35);
+        color: rgba(248, 113, 113, 0.8);
+        box-shadow: none;
+        opacity: 0.8;
+      }
+      .vmn-tile.is-reveal-safe {
+        background: rgba(52, 211, 153, 0.05);
+        border-color: rgba(52, 211, 153, 0.18);
+        color: rgba(52, 211, 153, 0.45);
         box-shadow: none;
         opacity: 0.65;
       }
-      .vm-tile.is-reveal-mine {
-        background: rgba(248, 113, 113, 0.09);
-        border-color: rgba(248, 113, 113, 0.34);
-        color: rgba(248, 113, 113, 0.82);
-        box-shadow: none;
-        opacity: 0.78;
-      }
 
-      .vm-banner {
-        width: min(410px, 100%);
+      .vmn-banner {
+        width: min(420px, 100%);
         padding: 11px 14px;
-        border-radius: var(--v-radius-sm);
-        font-size: 0.86rem;
+        border-radius: 10px;
+        font-size: 0.85rem;
         font-weight: 700;
         text-align: center;
-        animation: vFadeUp 0.22s var(--v-ease) both;
       }
-      .vm-banner.is-win {
-        background: rgba(52, 211, 153, 0.13);
-        border: 1px solid rgba(52, 211, 153, 0.42);
-        color: var(--v-ok);
-      }
-      .vm-banner.is-lose {
-        background: rgba(248, 113, 113, 0.12);
-        border: 1px solid rgba(248, 113, 113, 0.4);
-        color: var(--v-danger);
-      }
-      .vm-banner.is-info {
-        background: rgba(251, 191, 36, 0.1);
-        border: 1px solid rgba(251, 191, 36, 0.38);
-        color: var(--v-warn);
-      }
+      .vmn-banner.is-win { background: rgba(52, 211, 153, 0.13); border: 1px solid rgba(52, 211, 153, 0.45); color: var(--v-ok); }
+      .vmn-banner.is-lose { background: rgba(248, 113, 113, 0.12); border: 1px solid rgba(248, 113, 113, 0.42); color: var(--v-danger); }
+      .vmn-banner.is-info { background: rgba(251, 191, 36, 0.12); border: 1px solid rgba(251, 191, 36, 0.42); color: var(--v-warn); }
 
-      /* Historia rund */
-      .vm-recent-list {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-      }
-      .vm-recent-pill {
-        padding: 4px 9px;
+      .vmn-recent { display: flex; flex-wrap: wrap; gap: 6px; }
+      .vmn-pill {
+        padding: 4px 10px;
         border-radius: 999px;
-        font-size: 0.73rem;
+        font-size: 0.72rem;
         font-weight: 700;
         font-variant-numeric: tabular-nums;
         border: 1px solid var(--v-border);
       }
-      .vm-recent-pill.is-win {
-        color: var(--v-ok);
-        background: rgba(52, 211, 153, 0.1);
-        border-color: rgba(52, 211, 153, 0.35);
-      }
-      .vm-recent-pill.is-lose {
-        color: var(--v-danger);
-        background: rgba(248, 113, 113, 0.09);
-        border-color: rgba(248, 113, 113, 0.32);
-      }
+      .vmn-pill.is-win { color: var(--v-ok); background: rgba(52, 211, 153, 0.1); border-color: rgba(52, 211, 153, 0.35); }
+      .vmn-pill.is-lose { color: var(--v-danger); background: rgba(248, 113, 113, 0.09); border-color: rgba(248, 113, 113, 0.32); }
 
-      @keyframes vmPopSafe {
-        0% { transform: scale(0.84); }
-        60% { transform: scale(1.07); }
-        100% { transform: scale(1) translateY(1px); }
-      }
-      @keyframes vmPopBoom {
-        0% { transform: scale(0.82); }
-        45% { transform: scale(1.12); }
-        100% { transform: scale(1) translateY(1px); }
-      }
-
-      @media (max-width: 600px) {
-        .vm-board {
-          gap: 7px;
-        }
-        .vm-tile {
-          border-radius: 10px;
-          font-size: 1.32rem;
-        }
-        .vm-hud-cell strong {
-          font-size: 0.92rem;
-        }
+      @media (max-width: 560px) {
+        .vmn-board { gap: 6px; padding: 9px; }
+        .vmn-tile { font-size: 1rem; border-radius: 8px; }
       }
     `;
     document.head.appendChild(style);
@@ -319,96 +230,76 @@
     let rootEl = null;
 
     const BOARD_SIZE = 25;
-    const HOUSE_EDGE = 0.06; // stałe 94% RTP
+    const HOUSE_EDGE = 0.06;
     const ALLOWED_CURRENCIES = ['MC', 'CR', 'NV'];
-    const MIN_BET_BY_CURRENCY = { MC: 10, CR: 1, NV: 1 };
+    const MIN_BET_BY_CUR = { MC: 10, CR: 1, NV: 1 };
     const MINE_PRESETS = [1, 3, 5, 10, 15, 20];
 
-    // Konfiguracja
     let currency = 'MC';
     let betAmount = 50;
     let mineCount = 3;
 
-    // Stan rundy
-    let activeSession = null; // referencja do s.activeSession gdy game === 'mines'
+    let activeSession = null;
     let resumedNotice = false;
-    let lastRound = null; // { won, perfect, bet, currency, payout, mult, mineCount, mineIndices, revealed, hitMineIdx }
+    let lastRound = null;
     let recentRounds = [];
 
     let unsubs = [];
     let keydownHandler = null;
 
     function getMinBet(cur) {
-      return MIN_BET_BY_CURRENCY[cur] || 1;
+      return MIN_BET_BY_CUR[cur] || 1;
     }
 
     function getCurrentMult(sess) {
-      if (!sess || !sess.revealed || sess.revealed.length === 0) return 1.00;
-      return V.Rng.calculateMinesMultiplier(BOARD_SIZE, sess.mineCount, sess.revealed.length, HOUSE_EDGE);
+      if (!sess || !sess.revealed || !sess.revealed.length) return 1.00;
+      return V.Rng.calculateMinesMultiplier(sess.boardSize || BOARD_SIZE, sess.mineCount, sess.revealed.length, HOUSE_EDGE);
     }
 
     function getNextMult(sess) {
-      const m = sess ? sess.mineCount : mineCount;
-      const nextSafe = (sess && sess.revealed ? sess.revealed.length : 0) + 1;
-      if (nextSafe > BOARD_SIZE - m) return 0;
-      return V.Rng.calculateMinesMultiplier(BOARD_SIZE, m, nextSafe, HOUSE_EDGE);
+      const mCnt = sess ? sess.mineCount : mineCount;
+      const bSize = sess ? (sess.boardSize || BOARD_SIZE) : BOARD_SIZE;
+      const nextStep = (sess && sess.revealed ? sess.revealed.length : 0) + 1;
+      if (nextStep > bSize - mCnt) return 0;
+      return V.Rng.calculateMinesMultiplier(bSize, mCnt, nextStep, HOUSE_EDGE);
     }
 
-    function getNextSafeChancePct(sess) {
-      const m = sess ? sess.mineCount : mineCount;
-      const revealedCount = sess && sess.revealed ? sess.revealed.length : 0;
-      const remaining = BOARD_SIZE - revealedCount;
-      const safeRemaining = Math.max(0, BOARD_SIZE - m - revealedCount);
-      if (remaining <= 0) return 0;
-      return Math.round((safeRemaining / remaining) * 1000) / 10;
-    }
-
-    function getPayout(sess) {
-      if (!sess || !sess.revealed || sess.revealed.length === 0) return 0;
-      const mult = getCurrentMult(sess);
-      return Math.floor(sess.bet * mult);
-    }
-
-    function shouldRequireHoldStart() {
+    function shouldRequireHold() {
       const bal = V.Economy.getBalance(currency);
       const betMc = V.Economy.toMcValue(currency, betAmount);
-      if (betMc >= 1000) return true;
-      if (bal > 0 && betAmount >= bal * 0.4) return true;
-      return false;
+      return betMc >= 1000 || (bal > 0 && betAmount >= bal * 0.4);
     }
 
-    // --- ROZPOCZĘCIE RUNDY (ATOMOWY COMMIT PRZED PIERWSZYM KLIKNIĘCIEM) ---
     function startRound() {
       if (activeSession || V.State.isTabLocked()) return;
-
       const s = V.State.getState();
       if (s && s.activeSession && s.activeSession.game !== 'mines') {
         V.toast(V.errorMessage('ACTIVE_SESSION'), 'error');
         return;
       }
 
-      const minBet = getMinBet(currency);
+      const minB = getMinBet(currency);
       const cleanBet = Math.floor(Number(betAmount) || 0);
-      if (cleanBet < minBet) {
-        V.toast(V.t('mines.minBetErr', { cur: V.t(`currency.${currency}.short`), min: V.formatNumber(minBet) }), 'error');
+      if (cleanBet < minB) {
+        V.toast(V.t('mn.minBetErr', { cur: V.t(`currency.${currency}.short`), min: V.formatNumber(minB) }), 'error');
         return;
       }
-
       if (!V.Economy.canAfford(currency, cleanBet)) {
         V.toast(V.errorMessage('INSUFFICIENT_FUNDS', { currency }), 'error');
         return;
       }
 
-      const cleanMines = Math.max(1, Math.min(20, Math.floor(Number(mineCount) || 3)));
-      const generated = V.Rng.generateMinesBoard(BOARD_SIZE, cleanMines);
+      const cleanMines = Math.max(1, Math.min(24, Math.floor(Number(mineCount) || 3)));
+      const gen = V.Rng.generateMinesBoard(BOARD_SIZE, cleanMines);
 
       const session = {
         game: 'mines',
         sessionId: V.Rng.generateUid('mns'),
         currency,
         bet: cleanBet,
+        boardSize: BOARD_SIZE,
         mineCount: cleanMines,
-        mineIndices: generated.mineIndices,
+        mineIndices: gen.mineIndices,
         revealed: [],
         startedAt: Date.now()
       };
@@ -416,6 +307,7 @@
       const tx = V.Economy.transact({
         spend: { [currency]: cleanBet },
         reason: 'mines_start',
+        immediate: true,
         backup: false,
         onMutate: (st) => {
           st.activeSession = session;
@@ -431,32 +323,29 @@
       activeSession = session;
       lastRound = null;
       resumedNotice = false;
-      V.Audio.playClick();
+      if (V.Audio) V.Audio.playClick();
       renderAll();
     }
 
-    // --- ODKRYCIE POLA ---
-    function revealTile(index, tileBtnEl) {
+    function revealTile(idx, btnEl) {
       if (!activeSession || V.State.isTabLocked()) return;
-      const idx = Math.floor(Number(index));
-      if (idx < 0 || idx >= BOARD_SIZE) return;
-      if (activeSession.revealed.includes(idx)) return;
+      const n = Math.floor(Number(idx));
+      if (n < 0 || n >= BOARD_SIZE) return;
+      if (activeSession.revealed.includes(n)) return;
 
-      const isMine = activeSession.mineIndices.includes(idx);
+      const isMine = activeSession.mineIndices.includes(n);
 
       if (isMine) {
-        // Przegrana — natychmiastowe zamknięcie sesji i ujawnienie planszy
         const finished = {
           won: false,
-          perfect: false,
-          bet: activeSession.bet,
+          cleared: false,
           currency: activeSession.currency,
+          bet: activeSession.bet,
           payout: 0,
           mult: 0,
-          mineCount: activeSession.mineCount,
           mineIndices: activeSession.mineIndices.slice(),
           revealed: activeSession.revealed.slice(),
-          hitMineIdx: idx
+          hitMineIdx: n
         };
 
         const betMc = V.Economy.toMcValue(finished.currency, finished.bet);
@@ -464,15 +353,9 @@
           xp: betMc >= 20 ? 3 : 0,
           statsDelta: { gamesPlayed: 1 },
           reason: 'mines_boom',
+          immediate: true,
           backup: true,
-          history: {
-            type: 'mines',
-            won: false,
-            currency: finished.currency,
-            bet: finished.bet,
-            mines: finished.mineCount,
-            safeCount: finished.revealed.length
-          },
+          history: { type: 'mines', won: false, mines: activeSession.mineCount, hits: finished.revealed.length },
           onMutate: (st) => {
             st.activeSession = null;
             return true;
@@ -484,107 +367,77 @@
         lastRound = finished;
         pushRecent(finished);
 
-        V.Audio.playMineBoom();
-        V.Fx.shake(rootEl && rootEl.querySelector('#vmStage'), 'medium');
-        V.Fx.vibrate([60, 30, 80]);
+        if (V.Audio && V.Audio.playMineBoom) V.Audio.playMineBoom();
+        if (V.Fx && V.Fx.shake) V.Fx.shake(rootEl && rootEl.querySelector('#vmnStage'), 'medium');
+        if (V.Fx && V.Fx.vibrate) V.Fx.vibrate([65, 35, 90]);
         renderAll();
         return;
       }
 
-      // Bezpieczne pole!
-      const nextRevealed = activeSession.revealed.concat(idx);
+      const nextRev = activeSession.revealed.concat(n);
       const maxSafe = BOARD_SIZE - activeSession.mineCount;
 
-      if (nextRevealed.length >= maxSafe) {
-        // Wyczyszczono całą planszę -> automatyczny cashout!
-        activeSession.revealed = nextRevealed;
-        V.Audio.playMineSafe(nextRevealed.length);
+      if (nextRev.length >= maxSafe) {
+        activeSession.revealed = nextRev;
+        if (V.Audio && V.Audio.playMineSafe) V.Audio.playMineSafe(Math.min(18, nextRev.length));
         cashoutRound(true);
         return;
       }
 
-      // Atomowy zapis postępu rundy (ochrona przed F5)
       const mut = V.State.mutate((st) => {
         if (!st.activeSession || st.activeSession.game !== 'mines') return false;
-        if (!st.activeSession.revealed.includes(idx)) {
-          st.activeSession.revealed.push(idx);
-        }
+        if (!st.activeSession.revealed.includes(n)) st.activeSession.revealed.push(n);
         activeSession = st.activeSession;
         return true;
       }, { immediate: true, reason: 'mines_step' });
 
       if (!mut.ok) return;
 
-      V.Audio.playMineSafe(activeSession.revealed.length);
-      if (V.Fx.getAnimLevel() === 'full' && tileBtnEl) {
-        V.Fx.burst({
-          origin: tileBtnEl,
-          count: 14,
-          colors: ['#34d399', '#6ee7b7', '#ffffff'],
-          shape: 'diamond',
-          size: 3.2,
-          speedMin: 1.2,
-          speedMax: 3.8,
-          lift: 0.8
-        });
+      if (V.Audio && V.Audio.playMineSafe) V.Audio.playMineSafe(Math.min(18, activeSession.revealed.length));
+      if (V.Fx && V.Fx.getAnimLevel && V.Fx.getAnimLevel() === 'full' && btnEl) {
+        V.Fx.burst({ origin: btnEl, count: 14, colors: ['#34d399', '#38bdf8', '#ffffff'], shape: 'diamond' });
       }
-
       renderAll();
     }
 
-    function pickRandomSafeTile() {
+    function revealRandomTile() {
       if (!activeSession || V.State.isTabLocked()) return;
-      const unrevealed = [];
+      const closed = [];
       for (let i = 0; i < BOARD_SIZE; i++) {
-        if (!activeSession.revealed.includes(i)) unrevealed.push(i);
+        if (!activeSession.revealed.includes(i)) closed.push(i);
       }
-      if (!unrevealed.length) return;
-      const pick = V.Rng.pickOne(unrevealed);
-      const btn = rootEl && rootEl.querySelector(`.vm-tile[data-vm-idx="${pick}"]`);
+      if (!closed.length) return;
+      const pick = V.Rng.pickOne(closed);
+      const btn = rootEl && rootEl.querySelector(`.vmn-tile[data-vmn-idx="${pick}"]`);
       revealTile(pick, btn);
     }
 
-    // --- WYPŁATA (CASHOUT) ---
-    function cashoutRound(isPerfect = false) {
+    function cashoutRound(cleared = false) {
       if (!activeSession || V.State.isTabLocked()) return;
-      if (!activeSession.revealed || activeSession.revealed.length === 0) {
-        V.toast(V.t('mines.pickFirst'), 'warn');
-        return;
-      }
+      if (!activeSession.revealed.length) return;
 
       const mult = getCurrentMult(activeSession);
-      const payout = getPayout(activeSession);
+      const payout = Math.floor(activeSession.bet * mult);
       const finished = {
         won: true,
-        perfect: Boolean(isPerfect),
-        bet: activeSession.bet,
+        cleared: Boolean(cleared),
         currency: activeSession.currency,
+        bet: activeSession.bet,
         payout,
         mult,
-        mineCount: activeSession.mineCount,
         mineIndices: activeSession.mineIndices.slice(),
         revealed: activeSession.revealed.slice(),
         hitMineIdx: -1
       };
 
-      const xpGain = Math.min(80, Math.max(5, Math.round(finished.revealed.length * 4 + mult * 3)));
-
       const tx = V.Economy.transact({
         credit: payout > 0 ? { [finished.currency]: payout } : {},
-        xp: xpGain,
+        xp: Math.min(120, Math.max(5, Math.round(finished.revealed.length * 4 + mult * 2))),
         statsDelta: { gamesPlayed: 1 },
         reason: 'mines_cashout',
+        immediate: true,
         backup: true,
-        history: {
-          type: 'mines',
-          won: true,
-          currency: finished.currency,
-          bet: finished.bet,
-          payout,
-          mult,
-          mines: finished.mineCount,
-          safeCount: finished.revealed.length
-        },
+        history: { type: 'mines', won: true, payout, mult, mines: activeSession.mineCount, hits: finished.revealed.length },
         onMutate: (st) => {
           st.activeSession = null;
           return true;
@@ -601,58 +454,24 @@
       lastRound = finished;
       pushRecent(finished);
 
-      const stageEl = rootEl && rootEl.querySelector('#vmStage');
-      if (isPerfect || mult >= 8) {
-        V.Audio.playRarityDrop('legendary', 'gold');
-        V.Fx.celebrateRarity('legendary', 'gold', stageEl);
-      } else if (mult >= 3) {
-        V.Audio.playRarityDrop('rare', 'standard');
-        V.Fx.celebrateRarity('rare', 'standard', stageEl);
+      const stage = rootEl && rootEl.querySelector('#vmnStage');
+      if (cleared || mult >= 8) {
+        if (V.Audio && V.Audio.playRarityDrop) V.Audio.playRarityDrop('legendary', 'gold');
+        if (V.Fx && V.Fx.celebrateRarity) V.Fx.celebrateRarity('legendary', 'gold', stage);
       } else {
-        V.Audio.playSell();
-        V.Fx.burst({ origin: stageEl, count: 26, colors: ['#34d399', '#fbbf24', '#ffffff'], shape: 'diamond' });
+        if (V.Audio && V.Audio.playSell) V.Audio.playSell();
+        if (V.Fx && V.Fx.burst) V.Fx.burst({ origin: stage, count: 22, colors: ['#34d399', '#fbbf24', '#ffffff'], shape: 'diamond' });
       }
-
       renderAll();
     }
 
-    function pushRecent(round) {
-      recentRounds.unshift(round);
+    function pushRecent(r) {
+      recentRounds.unshift(r);
       if (recentRounds.length > 10) recentRounds.pop();
     }
 
-    // --- RENDEROWANIE INTERFEJSU ---
-    function renderLayout() {
-      if (!rootEl) return;
-
-      rootEl.innerHTML = `
-        <div class="v-game-split">
-          <!-- LEWY PANEL STEROWANIA -->
-          <div class="v-box vm-sidebar" id="vmControlsBox"></div>
-
-          <!-- PRAWA SCENA: PLANSZA 5x5 -->
-          <div class="v-stage" id="vmStage" style="padding:18px 16px;">
-            <div class="vm-hud-strip" id="vmHudStrip"></div>
-            <div class="vm-board" id="vmBoard" role="grid" aria-label="Mines 5x5"></div>
-            <div id="vmBannerHost" style="width:100%;display:flex;justify-content:center;"></div>
-          </div>
-        </div>
-
-        <div class="v-box">
-          <div class="v-box-head">
-            <span class="v-box-label">${V.escapeHtml(V.t('mines.recent'))}</span>
-            <span style="font-size:0.74rem;color:var(--v-text-muted);">${V.escapeHtml(V.t('mines.rulesHint'))}</span>
-          </div>
-          <div class="vm-recent-list" id="vmRecentList"></div>
-        </div>
-      `;
-
-      renderAll();
-      bindEvents();
-    }
-
     function renderControls() {
-      const box = rootEl && rootEl.querySelector('#vmControlsBox');
+      const box = rootEl && rootEl.querySelector('#vmnControls');
       if (!box) return;
 
       const playing = Boolean(activeSession);
@@ -662,330 +481,313 @@
       const bal = V.Economy.getBalance(curCode);
       const shortCur = V.t(`currency.${curCode}.short`);
 
-      const curButtons = ALLOWED_CURRENCIES.map((code) => {
+      const curBtns = ALLOWED_CURRENCIES.map((code) => {
         const active = code === curCode;
         const cDef = V.Catalog.CURRENCIES[code];
-        return `
-          <button type="button" class="v-seg-btn ${active ? 'active' : ''}" data-vm-cur="${code}"
-            style="flex:1;${active && cDef ? `color:${cDef.color};` : ''}" ${playing ? 'disabled' : ''}>
-            ${V.escapeHtml(V.t(`currency.${code}.short`))}
-          </button>
-        `;
+        return `<button type="button" class="v-seg-btn ${active ? 'active' : ''}" data-vmn-cur="${code}" style="flex:1;${active && cDef ? `color:${cDef.color};` : ''}" ${playing ? 'disabled' : ''}>${V.escapeHtml(V.t(`currency.${code}.short`))}</button>`;
       }).join('');
 
-      const presetButtons = MINE_PRESETS.map((n) => `
-        <button type="button" class="vm-preset-btn ${curMines === n ? 'active' : ''}" data-vm-mines="${n}" ${playing ? 'disabled' : ''}>${n}</button>
-      `).join('');
+      const presetBtns = MINE_PRESETS.map((n) => (
+        `<button type="button" class="vmn-preset-btn ${curMines === n ? 'active' : ''}" data-vmn-mines="${n}" ${playing ? 'disabled' : ''}>${n}</button>`
+      )).join('');
 
-      let actionButtonsHtml = '';
+      let actionHtml = '';
       if (playing) {
-        const revealedCount = activeSession.revealed.length;
-        const payout = getPayout(activeSession);
-        const payoutStr = `${V.formatNumber(payout)} ${shortCur}`;
-        const canCashout = revealedCount > 0 && !V.State.isTabLocked();
-        const zeroProfit = revealedCount > 0 && payout <= activeSession.bet;
-
-        actionButtonsHtml = `
-          <button type="button" class="v-btn v-btn-ok" id="vmCashoutBtn" style="width:100%;padding:12px;" ${canCashout ? '' : 'disabled'}>
-            ${V.escapeHtml(revealedCount > 0 ? V.t('mines.btnCashout', { amount: payoutStr }) : V.t('action.cashout'))}
+        const hits = activeSession.revealed.length;
+        const payout = Math.floor(activeSession.bet * getCurrentMult(activeSession));
+        const pStr = `${V.formatNumber(payout)} ${shortCur}`;
+        actionHtml = `
+          <button type="button" class="v-btn v-btn-ok" id="vmnCashoutBtn" style="width:100%;padding:12px;" ${hits > 0 && !V.State.isTabLocked() ? '' : 'disabled'}>
+            ${V.escapeHtml(V.t('mn.btnCashout', { amount: hits > 0 ? pStr : `0 ${shortCur}` }))}
           </button>
-          <button type="button" class="v-btn v-btn-secondary" id="vmRandomBtn" style="width:100%;" ${V.State.isTabLocked() ? 'disabled' : ''}>
-            ${V.escapeHtml(V.t('mines.btnPickRandom'))}
+          <button type="button" class="v-btn v-btn-secondary" id="vmnRandomBtn" style="width:100%;" ${V.State.isTabLocked() ? 'disabled' : ''}>
+            ${V.escapeHtml(V.t('mn.btnRandom'))}
           </button>
-          ${zeroProfit ? `<div style="font-size:0.73rem;color:var(--v-warn);text-align:center;">${V.escapeHtml(V.t('mines.zeroProfitWarn'))}</div>` : ''}
         `;
       } else {
-        const minBet = getMinBet(curCode);
-        const affordable = curBet >= minBet && V.Economy.canAfford(curCode, curBet) && !V.State.isTabLocked();
-        const reqHold = affordable && shouldRequireHoldStart();
-        actionButtonsHtml = `
+        const minB = getMinBet(curCode);
+        const affordable = curBet >= minB && bal >= curBet && !V.State.isTabLocked();
+        const reqHold = affordable && shouldRequireHold();
+        actionHtml = `
           <button type="button"
             class="v-btn v-btn-accent ${reqHold ? 'v-hold-btn' : ''}"
-            id="vmStartBtn"
+            id="vmnStartBtn"
             style="width:100%;padding:12px;"
             ${reqHold ? 'data-hold-ms="850"' : ''}
             ${affordable ? '' : 'disabled'}>
-            <span>${V.escapeHtml(reqHold ? V.t('mines.btnStartHold') : V.t('mines.btnStart'))}</span>
+            <span>${V.escapeHtml(reqHold ? V.t('mn.btnStartHold') : V.t('mn.btnStart'))}</span>
           </button>
         `;
       }
 
       box.innerHTML = `
-        <div class="vm-field">
-          <div class="vm-field-head">
-            <span>${V.escapeHtml(V.t('mines.currency'))}</span>
+        <div class="vmn-field">
+          <div class="vmn-field-head">
+            <span>${V.escapeHtml(V.t('mn.currency'))}</span>
             <span>${V.formatNumber(bal)} ${V.escapeHtml(shortCur)}</span>
           </div>
-          <div class="v-seg" style="width:100%;">${curButtons}</div>
+          <div class="v-seg" style="width:100%;">${curBtns}</div>
         </div>
 
-        <div class="vm-field">
-          <div class="vm-field-head">
-            <span>${V.escapeHtml(V.t('mines.bet'))}</span>
+        <div class="vmn-field">
+          <div class="vmn-field-head">
+            <span>${V.escapeHtml(V.t('mn.bet'))}</span>
             <span>≈ ${V.formatNumber(V.Economy.toMcValue(curCode, curBet))} MC</span>
           </div>
-          <input type="number" id="vmBetInput" class="v-input" min="${getMinBet(curCode)}" step="1" value="${curBet}" ${playing ? 'disabled' : ''} />
+          <input type="number" id="vmnBetInp" class="v-input" min="${getMinBet(curCode)}" step="1" value="${curBet}" ${playing ? 'disabled' : ''} />
           <div class="v-btn-row" style="gap:5px;">
-            <button type="button" class="v-btn v-btn-secondary v-btn-sm" data-vm-betmod="half" style="flex:1;padding:5px;" ${playing ? 'disabled' : ''}>½</button>
-            <button type="button" class="v-btn v-btn-secondary v-btn-sm" data-vm-betmod="double" style="flex:1;padding:5px;" ${playing ? 'disabled' : ''}>2×</button>
-            <button type="button" class="v-btn v-btn-secondary v-btn-sm" data-vm-betmod="q25" style="flex:1;padding:5px;" ${playing ? 'disabled' : ''}>25%</button>
-            <button type="button" class="v-btn v-btn-secondary v-btn-sm" data-vm-betmod="max" style="flex:1;padding:5px;" ${playing ? 'disabled' : ''}>MAX</button>
+            <button type="button" class="v-btn v-btn-secondary v-btn-sm" data-vmn-mod="half" style="flex:1;padding:5px;" ${playing ? 'disabled' : ''}>½</button>
+            <button type="button" class="v-btn v-btn-secondary v-btn-sm" data-vmn-mod="double" style="flex:1;padding:5px;" ${playing ? 'disabled' : ''}>2×</button>
+            <button type="button" class="v-btn v-btn-secondary v-btn-sm" data-vmn-mod="q25" style="flex:1;padding:5px;" ${playing ? 'disabled' : ''}>25%</button>
+            <button type="button" class="v-btn v-btn-secondary v-btn-sm" data-vmn-mod="max" style="flex:1;padding:5px;" ${playing ? 'disabled' : ''}>MAX</button>
           </div>
         </div>
 
-        <div class="vm-field">
-          <div class="vm-field-head">
-            <span>${V.escapeHtml(V.t('mines.mineCount'))}</span>
-            <strong style="color:var(--v-text);font-variant-numeric:tabular-nums;">${curMines} / 20</strong>
+        <div class="vmn-field">
+          <div class="vmn-field-head">
+            <span>${V.escapeHtml(V.t('mn.minesCount'))}</span>
+            <strong style="color:var(--v-danger);">${curMines}</strong>
           </div>
-          <div class="vm-preset-row">${presetButtons}</div>
-          <input type="range" id="vmMinesRange" class="v-range" min="1" max="20" step="1" value="${curMines}" ${playing ? 'disabled' : ''} aria-label="Liczba min" />
+          <input type="range" id="vmnMinesRange" class="v-range" min="1" max="24" step="1" value="${curMines}" ${playing ? 'disabled' : ''} />
+          <div class="vmn-presets">${presetBtns}</div>
         </div>
 
-        <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
-          ${actionButtonsHtml}
-        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">${actionHtml}</div>
       `;
     }
 
-    function renderHudStrip() {
-      const strip = rootEl && rootEl.querySelector('#vmHudStrip');
-      if (!strip) return;
-
-      const curMult = activeSession
-        ? getCurrentMult(activeSession)
-        : (lastRound && lastRound.won ? lastRound.mult : 1.00);
+    function renderHud() {
+      const hud = rootEl && rootEl.querySelector('#vmnHud');
+      if (!hud) return;
+      const curMult = activeSession ? getCurrentMult(activeSession) : (lastRound && lastRound.won ? lastRound.mult : 1.00);
       const nextMult = getNextMult(activeSession);
-      const nextChance = getNextSafeChancePct(activeSession);
-      const gemsLeft = activeSession
-        ? Math.max(0, BOARD_SIZE - activeSession.mineCount - activeSession.revealed.length)
-        : (BOARD_SIZE - mineCount);
+      const mCnt = activeSession ? activeSession.mineCount : mineCount;
+      const safeTotal = BOARD_SIZE - mCnt;
+      const safeLeft = Math.max(0, safeTotal - (activeSession ? activeSession.revealed.length : 0));
 
-      strip.innerHTML = `
-        <div class="vm-hud-cell">
-          <span>${V.escapeHtml(V.t('mines.currentMult'))}</span>
+      hud.innerHTML = `
+        <div class="vmn-hud-cell">
+          <span>${V.escapeHtml(V.t('mn.currentMult'))}</span>
           <strong style="color:${curMult > 1 ? 'var(--v-ok)' : 'var(--v-text)'};">${curMult.toFixed(2)}×</strong>
         </div>
-        <div class="vm-hud-cell">
-          <span>${V.escapeHtml(V.t('mines.nextMult'))}</span>
+        <div class="vmn-hud-cell">
+          <span>${V.escapeHtml(V.t('mn.nextMult'))}</span>
           <strong style="color:var(--v-accent);">${nextMult > 0 ? `${nextMult.toFixed(2)}×` : '—'}</strong>
         </div>
-        <div class="vm-hud-cell">
-          <span>${V.escapeHtml(activeSession ? V.t('mines.gemsLeft') : V.t('mines.nextChance'))}</span>
-          <strong>${activeSession ? `${gemsLeft} (${nextChance}%)` : `${nextChance}%`}</strong>
+        <div class="vmn-hud-cell">
+          <span>${V.escapeHtml(V.t('mn.gemsLeft'))}</span>
+          <strong>${safeLeft} / ${safeTotal}</strong>
         </div>
       `;
     }
 
     function renderBoard() {
-      const board = rootEl && rootEl.querySelector('#vmBoard');
+      const board = rootEl && rootEl.querySelector('#vmnBoard');
       if (!board) return;
 
       const playing = Boolean(activeSession);
-      const revealedSet = new Set(
-        playing ? activeSession.revealed : (lastRound ? lastRound.revealed : [])
-      );
-      const mineSet = new Set(
-        !playing && lastRound ? lastRound.mineIndices : []
-      );
-      const boomIdx = !playing && lastRound ? lastRound.hitMineIdx : -1;
+      const revSet = new Set(playing ? activeSession.revealed : (lastRound ? lastRound.revealed : []));
+      const mineSet = new Set(!playing && lastRound ? lastRound.mineIndices : []);
+      const hitIdx = !playing && lastRound ? lastRound.hitMineIdx : -1;
 
       const cells = [];
       for (let i = 0; i < BOARD_SIZE; i++) {
-        let cls = 'vm-tile';
-        let icon = '';
+        let cls = 'vmn-tile';
+        let sym = '';
         let disabled = !playing || V.State.isTabLocked();
 
         if (playing) {
-          if (revealedSet.has(i)) {
+          if (revSet.has(i)) {
             cls += ' is-safe';
-            icon = '◆';
+            sym = '◆';
             disabled = true;
           }
         } else if (lastRound) {
           disabled = true;
-          if (i === boomIdx) {
-            cls += ' is-boom';
-            icon = '✕';
-          } else if (revealedSet.has(i)) {
+          if (i === hitIdx) {
+            cls += ' is-mine-hit';
+            sym = '✕';
+          } else if (revSet.has(i)) {
             cls += ' is-safe';
-            icon = '◆';
+            sym = '◆';
           } else if (mineSet.has(i)) {
             cls += ' is-reveal-mine';
-            icon = '✹';
+            sym = '●';
           } else {
             cls += ' is-reveal-safe';
-            icon = '◇';
+            sym = '◇';
           }
         }
 
-        cells.push(`
-          <button type="button" class="${cls}" data-vm-idx="${i}" ${disabled ? 'disabled' : ''} aria-label="Pole ${i + 1}">
-            ${icon}
-          </button>
-        `);
+        cells.push(`<button type="button" class="${cls}" data-vmn-idx="${i}" ${disabled ? 'disabled' : ''}>${sym}</button>`);
       }
-
       board.innerHTML = cells.join('');
     }
 
     function renderBanner() {
-      const host = rootEl && rootEl.querySelector('#vmBannerHost');
+      const host = rootEl && rootEl.querySelector('#vmnBanner');
       if (!host) return;
 
       if (activeSession && resumedNotice) {
-        host.innerHTML = `<div class="vm-banner is-info">${V.escapeHtml(V.t('mines.resumed'))}</div>`;
-        return;
-      }
-
-      if (!activeSession && lastRound) {
+        host.innerHTML = `<div class="vmn-banner is-info">${V.escapeHtml(V.t('mn.resumed'))}</div>`;
+      } else if (!activeSession && lastRound) {
         if (lastRound.won) {
-          const payoutStr = `${V.formatNumber(lastRound.payout)} ${V.t(`currency.${lastRound.currency}.short`)}`;
-          const key = lastRound.perfect ? 'mines.perfectBanner' : 'mines.winBanner';
-          host.innerHTML = `<div class="vm-banner is-win">${V.escapeHtml(V.t(key, { payout: payoutStr, mult: lastRound.mult.toFixed(2) }))}</div>`;
+          const pStr = `${V.formatNumber(lastRound.payout)} ${V.t(`currency.${lastRound.currency}.short`)}`;
+          const key = lastRound.cleared ? 'mn.clearBanner' : 'mn.winBanner';
+          host.innerHTML = `<div class="vmn-banner is-win">${V.escapeHtml(V.t(key, { payout: pStr, mult: lastRound.mult.toFixed(2) }))}</div>`;
         } else {
-          host.innerHTML = `<div class="vm-banner is-lose">${V.escapeHtml(V.t('mines.boomBanner'))}</div>`;
+          host.innerHTML = `<div class="vmn-banner is-lose">${V.escapeHtml(V.t('mn.boomBanner'))}</div>`;
         }
-        return;
+      } else {
+        host.innerHTML = '';
       }
-
-      host.innerHTML = '';
     }
 
     function renderRecent() {
-      const list = rootEl && rootEl.querySelector('#vmRecentList');
+      const list = rootEl && rootEl.querySelector('#vmnRecent');
       if (!list) return;
-
       if (!recentRounds.length) {
-        list.innerHTML = `<span style="font-size:0.78rem;color:var(--v-text-muted);">${V.escapeHtml(V.t('mines.noRecent'))}</span>`;
+        list.innerHTML = `<span style="font-size:0.78rem;color:var(--v-text-muted);">${V.escapeHtml(V.t('mn.noRecent'))}</span>`;
         return;
       }
-
       list.innerHTML = recentRounds.map((r) => {
-        const shortCur = V.t(`currency.${r.currency}.short`);
+        const sc = V.t(`currency.${r.currency}.short`);
         const txt = r.won
-          ? `${r.mult.toFixed(2)}× (+${V.formatCompact(r.payout)} ${shortCur})`
-          : `0.00× (-${V.formatCompact(r.bet)} ${shortCur})`;
-        return `<span class="vm-recent-pill ${r.won ? 'is-win' : 'is-lose'}">${V.escapeHtml(txt)}</span>`;
+          ? `${r.mult.toFixed(2)}× (+${V.formatCompact(r.payout)} ${sc})`
+          : `MINA (-${V.formatCompact(r.bet)} ${sc})`;
+        return `<span class="vmn-pill ${r.won ? 'is-win' : 'is-lose'}">${V.escapeHtml(txt)}</span>`;
       }).join('');
     }
 
     function renderAll() {
       renderControls();
-      renderHudStrip();
+      renderHud();
       renderBoard();
       renderBanner();
       renderRecent();
     }
 
-    // --- PODPIĘCIE ZDARZEŃ DOM ---
+    function renderLayout() {
+      if (!rootEl) return;
+      rootEl.innerHTML = `
+        <div class="v-game-split">
+          <div class="v-box vmn-sidebar" id="vmnControls"></div>
+          <div class="v-stage" id="vmnStage" style="padding:18px 14px;">
+            <div class="vmn-hud" id="vmnHud"></div>
+            <div class="vmn-board" id="vmnBoard"></div>
+            <div id="vmnBanner" style="width:100%;display:flex;justify-content:center;"></div>
+          </div>
+        </div>
+        <div class="v-box">
+          <div class="v-box-head">
+            <span class="v-box-label">${V.escapeHtml(V.t('mn.recent'))}</span>
+            <span style="font-size:0.74rem;color:var(--v-text-muted);">${V.escapeHtml(V.t('mn.hint'))}</span>
+          </div>
+          <div class="vmn-recent" id="vmnRecent"></div>
+        </div>
+      `;
+      renderAll();
+      bindEvents();
+    }
+
     function bindEvents() {
       if (!rootEl) return;
 
-      const ctrl = rootEl.querySelector('#vmControlsBox');
+      const ctrl = rootEl.querySelector('#vmnControls');
       if (ctrl) {
         ctrl.addEventListener('click', (e) => {
-          const curBtn = e.target.closest('[data-vm-cur]');
+          const curBtn = e.target.closest('[data-vmn-cur]');
           if (curBtn && !activeSession) {
-            currency = curBtn.dataset.vmCur;
+            currency = curBtn.dataset.vmnCur;
             const bal = V.Economy.getBalance(currency);
             const minB = getMinBet(currency);
             betAmount = Math.max(minB, Math.min(bal || minB, currency === 'MC' ? 50 : 1));
-            V.Audio.playClick();
+            if (V.Audio) V.Audio.playClick();
             renderAll();
             return;
           }
-
-          const modBtn = e.target.closest('[data-vm-betmod]');
+          const modBtn = e.target.closest('[data-vmn-mod]');
           if (modBtn && !activeSession) {
             const bal = V.Economy.getBalance(currency);
             const minB = getMinBet(currency);
-            const act = modBtn.dataset.vmBetmod;
+            const act = modBtn.dataset.vmnMod;
             if (act === 'half') betAmount = Math.max(minB, Math.floor(betAmount / 2));
             else if (act === 'double') betAmount = Math.max(minB, Math.min(bal || minB, betAmount * 2));
             else if (act === 'q25') betAmount = Math.max(minB, Math.floor(bal * 0.25));
             else if (act === 'max') betAmount = Math.max(minB, bal);
-            V.Audio.playClick();
+            if (V.Audio) V.Audio.playClick();
             renderControls();
             return;
           }
-
-          const mineBtn = e.target.closest('[data-vm-mines]');
-          if (mineBtn && !activeSession) {
-            mineCount = Math.max(1, Math.min(20, Number(mineBtn.dataset.vmMines) || 3));
-            V.Audio.playClick();
-            renderControls();
-            renderHudStrip();
+          const pBtn = e.target.closest('[data-vmn-mines]');
+          if (pBtn && !activeSession) {
+            mineCount = Math.max(1, Math.min(24, Number(pBtn.dataset.vmnMines) || 3));
+            lastRound = null;
+            if (V.Audio) V.Audio.playClick();
+            renderAll();
             return;
           }
-
-          const startBtn = e.target.closest('#vmStartBtn');
-          if (startBtn && !startBtn.disabled && !startBtn.hasAttribute('data-hold-ms')) {
+          const stBtn = e.target.closest('#vmnStartBtn');
+          if (stBtn && !stBtn.disabled && !stBtn.hasAttribute('data-hold-ms')) {
             startRound();
             return;
           }
-
-          const cashBtn = e.target.closest('#vmCashoutBtn');
-          if (cashBtn && !cashBtn.disabled) {
+          if (e.target.closest('#vmnCashoutBtn')) {
             cashoutRound(false);
             return;
           }
-
-          const randBtn = e.target.closest('#vmRandomBtn');
-          if (randBtn && !randBtn.disabled) {
-            pickRandomSafeTile();
+          if (e.target.closest('#vmnRandomBtn')) {
+            revealRandomTile();
           }
         });
 
         ctrl.addEventListener('vault:holdconfirm', (e) => {
-          const startBtn = e.target.closest('#vmStartBtn');
-          if (startBtn && !startBtn.disabled) {
-            startRound();
-          }
+          const stBtn = e.target.closest('#vmnStartBtn');
+          if (stBtn && !stBtn.disabled) startRound();
         });
 
         ctrl.addEventListener('input', (e) => {
-          if (activeSession) return;
-          if (e.target && e.target.id === 'vmBetInput') {
+          if (activeSession || !e.target) return;
+          if (e.target.id === 'vmnBetInp') {
             betAmount = Math.max(0, Math.floor(Number(e.target.value) || 0));
-            // Odświeżamy przycisk Start bez utraty fokusu w polu liczbowym
             const bal = V.Economy.getBalance(currency);
             const minB = getMinBet(currency);
-            const affordable = betAmount >= minB && bal >= betAmount && !V.State.isTabLocked();
-            const startBtn = ctrl.querySelector('#vmStartBtn');
-            if (startBtn) startBtn.disabled = !affordable;
-          } else if (e.target && e.target.id === 'vmMinesRange') {
-            mineCount = Math.max(1, Math.min(20, Number(e.target.value) || 3));
-            renderControls();
-            renderHudStrip();
+            const stBtn = ctrl.querySelector('#vmnStartBtn');
+            if (stBtn) stBtn.disabled = !(betAmount >= minB && bal >= betAmount && !V.State.isTabLocked());
+          } else if (e.target.id === 'vmnMinesRange') {
+            mineCount = Math.max(1, Math.min(24, Math.floor(Number(e.target.value) || 3)));
+            const strong = e.target.previousElementSibling && e.target.previousElementSibling.querySelector('strong');
+            if (strong) strong.textContent = String(mineCount);
+            renderHud();
           }
         });
 
         ctrl.addEventListener('change', (e) => {
-          if (e.target && e.target.id === 'vmBetInput' && !activeSession) {
+          if (activeSession || !e.target) return;
+          if (e.target.id === 'vmnBetInp') {
             betAmount = Math.max(getMinBet(currency), Math.floor(Number(e.target.value) || 0));
             renderControls();
+          } else if (e.target.id === 'vmnMinesRange') {
+            renderAll();
           }
         });
       }
 
-      const board = rootEl.querySelector('#vmBoard');
+      const board = rootEl.querySelector('#vmnBoard');
       if (board) {
         board.addEventListener('click', (e) => {
-          const tile = e.target.closest('[data-vm-idx]');
+          const tile = e.target.closest('[data-vmn-idx]');
           if (!tile || tile.disabled) return;
-          revealTile(tile.dataset.vmIdx, tile);
+          revealTile(Number(tile.dataset.vmnIdx), tile);
         });
       }
     }
 
-    // --- CYKL ŻYCIA MODUŁU ---
     function mount(containerEl, vaultApi) {
       V = vaultApi;
       rootEl = containerEl;
       injectModuleStyles();
 
-      // Wznawianie aktywnej sesji po odświeżeniu karty (F5)
       const existing = V.getActiveSession('mines');
       if (existing && Array.isArray(existing.mineIndices)) {
         activeSession = existing;
@@ -1001,7 +803,6 @@
       }
 
       renderLayout();
-
       unsubs.push(V.on('economy:balance', () => {
         if (!activeSession) renderControls();
       }));
@@ -1012,7 +813,7 @@
         if (document.querySelector('.v-modal-backdrop.open')) return;
         if (e.code === 'KeyR' && activeSession) {
           e.preventDefault();
-          pickRandomSafeTile();
+          revealRandomTile();
         }
       };
       document.addEventListener('keydown', keydownHandler);
@@ -1033,30 +834,22 @@
       renderLayout();
     }
 
-    function onThemeChange() {
-      if (!rootEl) return;
-      renderAll();
-    }
-
     return {
       id: 'mines',
       category: 'games',
-      order: 30,
+      order: 40,
       icon: '◈',
       titleKey: 'games.mines',
       descKey: 'ui.moduleDesc.mines',
       mount,
       unmount,
-      onLangChange,
-      onThemeChange
+      onLangChange
     };
   }
 
   function registerWithVault(vault) {
     if (!vault || !vault.I18n || typeof vault.registerGame !== 'function') return;
-    Object.keys(MINES_DICT).forEach((lang) => {
-      vault.I18n.registerDict(lang, MINES_DICT[lang]);
-    });
+    Object.keys(MINES_DICT).forEach((lang) => vault.I18n.registerDict(lang, MINES_DICT[lang]));
     vault.registerGame(createMinesModule());
   }
 
