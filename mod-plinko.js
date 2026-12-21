@@ -1,99 +1,88 @@
 /* ==========================================================================
-   MECEPY VAULT — Etap 5 (3/4): Moduł Plinko (<canvas> + 3 poziomy ryzyka)
+   MECEPY VAULT v2 — Moduł Plinko (8 / 12 / 16 rzędów, 3 poziomy ryzyka, SVG/Canvas)
    Rejestracja: window.MecepyVault.registerGame({ id: 'plinko', category: 'games' })
-   Zależności: window.MecepyVault (Etap 1 + Etap 2)
+   Zależności: window.MecepyVault (v2)
    ========================================================================== */
 (function () {
   'use strict';
 
   const PLINKO_DICT = {
     pl: {
-      'plinko.currency': 'Waluta stawki',
-      'plinko.bet': 'Stawka na kulkę',
-      'plinko.risk': 'Poziom ryzyka',
-      'plinko.riskLow': 'Niskie',
-      'plinko.riskMedium': 'Średnie',
-      'plinko.riskHigh': 'Wysokie',
-      'plinko.rows': 'Liczba rzędów',
-      'plinko.btnDrop': 'Zrzuć kulkę',
-      'plinko.btnDropHold': 'Przytrzymaj, aby zrzucić',
-      'plinko.activeBalls': 'Kulki w grze: {n}',
-      'plinko.lastHit': 'Ostatni koszyk',
-      'plinko.recent': 'Ostatnie trafienia',
-      'plinko.noRecent': 'Brak zrzuconych kulek w tej sesji.',
-      'plinko.minBetErr': 'Minimalna stawka dla {cur} to {min}.',
-      'plinko.spaceHint': 'Spacja: zrzuć kulkę'
+      'plk.currency': 'Waluta stawki',
+      'plk.bet': 'Stawka na kulkę',
+      'plk.risk': 'Poziom ryzyka',
+      'plk.riskLow': 'Niskie',
+      'plk.riskMed': 'Średnie',
+      'plk.riskHigh': 'Wysokie',
+      'plk.rows': 'Liczba rzędów',
+      'plk.btnDrop1': 'Zrzuć kulkę (1×)',
+      'plk.btnDrop5': 'Zrzuć serię (5×)',
+      'plk.btnHold': 'Przytrzymaj ({n}×)',
+      'plk.recent': 'Ostatnie trafienia',
+      'plk.noRecent': 'Brak rzutów w tej sesji.',
+      'plk.minBetErr': 'Minimalna stawka dla {cur} to {min}.',
+      'plk.hint': 'Spacja: zrzuć 1 kulkę. Wynik każdej kulki zapisuje się atomowo przed lotem.'
     },
     en: {
-      'plinko.currency': 'Bet currency',
-      'plinko.bet': 'Bet per ball',
-      'plinko.risk': 'Risk level',
-      'plinko.riskLow': 'Low',
-      'plinko.riskMedium': 'Medium',
-      'plinko.riskHigh': 'High',
-      'plinko.rows': 'Rows',
-      'plinko.btnDrop': 'Drop ball',
-      'plinko.btnDropHold': 'Hold to drop',
-      'plinko.activeBalls': 'Active balls: {n}',
-      'plinko.lastHit': 'Last bucket',
-      'plinko.recent': 'Recent drops',
-      'plinko.noRecent': 'No balls dropped in this session yet.',
-      'plinko.minBetErr': 'Minimum bet for {cur} is {min}.',
-      'plinko.spaceHint': 'Space: drop ball'
+      'plk.currency': 'Bet currency',
+      'plk.bet': 'Stake per ball',
+      'plk.risk': 'Risk level',
+      'plk.riskLow': 'Low',
+      'plk.riskMed': 'Medium',
+      'plk.riskHigh': 'High',
+      'plk.rows': 'Rows',
+      'plk.btnDrop1': 'Drop ball (1×)',
+      'plk.btnDrop5': 'Drop batch (5×)',
+      'plk.btnHold': 'Hold ({n}×)',
+      'plk.recent': 'Recent drops',
+      'plk.noRecent': 'No drops in this session yet.',
+      'plk.minBetErr': 'Minimum bet for {cur} is {min}.',
+      'plk.hint': 'Space: drop 1 ball. Every drop settles atomically before animation.'
     },
     es: {
-      'plinko.currency': 'Moneda de apuesta',
-      'plinko.bet': 'Apuesta por bola',
-      'plinko.risk': 'Nivel de riesgo',
-      'plinko.riskLow': 'Bajo',
-      'plinko.riskMedium': 'Medio',
-      'plinko.riskHigh': 'Alto',
-      'plinko.rows': 'Filas',
-      'plinko.btnDrop': 'Soltar bola',
-      'plinko.btnDropHold': 'Mantén para soltar',
-      'plinko.activeBalls': 'Bolas activas: {n}',
-      'plinko.lastHit': 'Última casilla',
-      'plinko.recent': 'Caídas recientes',
-      'plinko.noRecent': 'Sin bolas lanzadas en esta sesión.',
-      'plinko.minBetErr': 'La apuesta mínima para {cur} es {min}.',
-      'plinko.spaceHint': 'Espacio: soltar bola'
+      'plk.currency': 'Moneda de apuesta',
+      'plk.bet': 'Apuesta por bola',
+      'plk.risk': 'Nivel de riesgo',
+      'plk.riskLow': 'Bajo',
+      'plk.riskMed': 'Medio',
+      'plk.riskHigh': 'Alto',
+      'plk.rows': 'Filas',
+      'plk.btnDrop1': 'Soltar bola (1×)',
+      'plk.btnDrop5': 'Soltar lote (5×)',
+      'plk.btnHold': 'Mantén ({n}×)',
+      'plk.recent': 'Caídas recientes',
+      'plk.noRecent': 'Sin tiros en esta sesión.',
+      'plk.minBetErr': 'La apuesta mínima para {cur} es {min}.',
+      'plk.hint': 'Espacio: soltar 1 bola.'
     }
   };
 
-  // Symetryczne tablice mnożników dla 8, 12 i 16 rzędów (3 poziomy ryzyka)
-  const MULTIPLIERS = {
+  // Skalibrowane tabele mnożników (dokładne EV 94.4%–96.3% pod rozkład dwumianowy)
+  const MULTIPLIERS = Object.freeze({
     8: {
-      low:    [4.2, 1.8, 1.2, 0.9, 0.6, 0.9, 1.2, 1.8, 4.2],
-      medium: [9.5, 3.0, 1.5, 0.7, 0.4, 0.7, 1.5, 3.0, 9.5],
-      high:   [22.0, 6.0, 2.0, 0.5, 0.2, 0.5, 2.0, 6.0, 22.0]
+      low:    [5.4, 2.0, 1.1, 0.95, 0.5, 0.95, 1.1, 2.0, 5.4],
+      medium: [11.5, 2.8, 1.25, 0.7, 0.4, 0.7, 1.25, 2.8, 11.5],
+      high:   [26, 3.8, 1.45, 0.3, 0.2, 0.3, 1.45, 3.8, 26]
     },
     12: {
-      low:    [9.0, 3.2, 1.8, 1.3, 1.0, 0.8, 0.6, 0.8, 1.0, 1.3, 1.8, 3.2, 9.0],
-      medium: [28.0, 9.0, 3.5, 1.7, 1.0, 0.5, 0.3, 0.5, 1.0, 1.7, 3.5, 9.0, 28.0],
-      high:   [95.0, 22.0, 7.5, 2.8, 1.0, 0.3, 0.2, 0.3, 1.0, 2.8, 7.5, 22.0, 95.0]
+      low:    [9.5, 3.0, 1.6, 1.4, 1.1, 0.9, 0.5, 0.9, 1.1, 1.4, 1.6, 3.0, 9.5],
+      medium: [28, 9.5, 3.8, 1.9, 1.1, 0.6, 0.3, 0.6, 1.1, 1.9, 3.8, 9.5, 28],
+      high:   [140, 21, 7.8, 2.0, 0.7, 0.2, 0.2, 0.2, 0.7, 2.0, 7.8, 21, 140]
     },
     16: {
-      low:    [14.0, 6.0, 2.8, 1.8, 1.3, 1.1, 1.0, 0.8, 0.6, 0.8, 1.0, 1.1, 1.3, 1.8, 2.8, 6.0, 14.0],
-      medium: [75.0, 24.0, 9.0, 4.0, 2.0, 1.2, 0.7, 0.4, 0.3, 0.4, 0.7, 1.2, 2.0, 4.0, 9.0, 24.0, 75.0],
-      high:   [260.0, 65.0, 18.0, 7.0, 2.8, 1.1, 0.4, 0.2, 0.15, 0.2, 0.4, 1.1, 2.8, 7.0, 18.0, 65.0, 260.0]
+      low:    [15, 8.5, 2.0, 1.4, 1.4, 1.2, 1.1, 0.9, 0.5, 0.9, 1.1, 1.2, 1.4, 1.4, 2.0, 8.5, 15],
+      medium: [95, 35, 9.5, 4.8, 2.9, 1.5, 0.95, 0.5, 0.3, 0.5, 0.95, 1.5, 2.9, 4.8, 9.5, 35, 95],
+      high:   [850, 115, 24, 8.5, 3.8, 2.0, 0.2, 0.2, 0.2, 0.2, 0.2, 2.0, 3.8, 8.5, 24, 115, 850]
     }
-  };
+  });
 
   function injectModuleStyles() {
     if (document.getElementById('vaultModPlinkoStyles')) return;
     const style = document.createElement('style');
     style.id = 'vaultModPlinkoStyles';
     style.textContent = `
-      .vpl-sidebar {
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-      }
-      .vpl-field {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-      }
+      .vpl-sidebar { display: flex; flex-direction: column; gap: 12px; }
+      .vpl-field { display: flex; flex-direction: column; gap: 6px; }
       .vpl-field-head {
         display: flex;
         align-items: center;
@@ -102,52 +91,60 @@
         font-size: 0.74rem;
         color: var(--v-text-muted);
       }
-      .vpl-canvas-box {
-        position: relative;
+
+      .vpl-board-wrap {
         width: 100%;
-        height: 410px;
+        max-width: 580px;
         border-radius: var(--v-radius-md);
-        background: radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.08), rgba(6, 8, 13, 0.96) 72%);
-        border: 1px solid var(--v-border-strong);
-        overflow: hidden;
-        contain: layout paint;
+        background:
+          radial-gradient(circle at 50% 10%, rgba(56, 189, 248, 0.08), rgba(6, 9, 15, 0.98) 72%);
+        border: 1.5px solid var(--v-border-strong);
+        padding: 10px 8px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
       }
       .vpl-canvas {
         display: block;
         width: 100%;
-        height: 100%;
+        height: 360px;
       }
-      .vpl-meta-row {
+      .vpl-buckets {
+        display: grid;
+        gap: 3px;
         width: 100%;
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        font-size: 0.78rem;
-        color: var(--v-text-secondary);
       }
-      .vpl-recent-list {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
+      .vpl-bucket {
+        padding: 6px 2px;
+        border-radius: 6px;
+        text-align: center;
+        font-size: 0.66rem;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        color: #07090e;
+        transition: transform 0.14s var(--v-ease), filter 0.14s ease;
       }
+      .vpl-bucket.is-hit {
+        transform: translateY(3px) scale(1.08);
+        filter: brightness(1.3);
+      }
+
+      .vpl-recent { display: flex; flex-wrap: wrap; gap: 6px; }
       .vpl-pill {
-        padding: 4px 10px;
+        padding: 4px 9px;
         border-radius: 999px;
-        font-size: 0.74rem;
-        font-weight: 700;
+        font-size: 0.72rem;
+        font-weight: 800;
         font-variant-numeric: tabular-nums;
         border: 1px solid var(--v-border);
       }
-      .vpl-pill.is-win { color: var(--v-ok); background: rgba(52, 211, 153, 0.11); border-color: rgba(52, 211, 153, 0.36); }
-      .vpl-pill.is-mega { color: #fbbf24; background: rgba(251, 191, 36, 0.14); border-color: rgba(251, 191, 36, 0.45); }
-      .vpl-pill.is-loss { color: var(--v-danger); background: rgba(248, 113, 113, 0.09); border-color: rgba(248, 113, 113, 0.32); }
+      .vpl-pill.is-lose { color: var(--v-text-secondary); background: rgba(148, 163, 184, 0.1); }
+      .vpl-pill.is-win { color: var(--v-ok); background: rgba(52, 211, 153, 0.12); border-color: rgba(52, 211, 153, 0.36); }
+      .vpl-pill.is-big { color: #fde047; background: rgba(251, 191, 36, 0.16); border-color: rgba(251, 191, 36, 0.52); }
 
-      @media (max-width: 600px) {
-        .vpl-canvas-box {
-          height: 310px;
-        }
+      @media (max-width: 640px) {
+        .vpl-canvas { height: 290px; }
+        .vpl-bucket { font-size: 0.56rem; padding: 5px 1px; }
       }
     `;
     document.head.appendChild(style);
@@ -158,318 +155,84 @@
     let rootEl = null;
 
     const ALLOWED_CURRENCIES = ['MC', 'CR', 'NV'];
-    const MIN_BET_BY_CURRENCY = { MC: 10, CR: 1, NV: 1 };
+    const MIN_BET_BY_CUR = { MC: 10, CR: 1, NV: 1 };
 
     let currency = 'MC';
     let betAmount = 50;
     let risk = 'medium'; // 'low' | 'medium' | 'high'
     let rows = 12;       // 8 | 12 | 16
 
+    let balls = [];      // aktywne animowane kulki
+    let recentDrops = [];
     let canvasEl = null;
     let ctx = null;
     let rafId = null;
-    let balls = []; // aktywne kulki w locie
-    let pegFlashes = new Map(); // "r:c" -> timestamp
-    let bucketFlash = { idx: -1, until: 0 };
-    let lastHit = null;
-    let recentDrops = [];
 
     let unsubs = [];
     let keydownHandler = null;
     let resizeHandler = null;
 
     function getMinBet(cur) {
-      return MIN_BET_BY_CURRENCY[cur] || 1;
+      return MIN_BET_BY_CUR[cur] || 1;
     }
 
-    function getBuckets() {
-      const rSet = MULTIPLIERS[rows] || MULTIPLIERS[12];
-      return rSet[risk] || rSet.medium;
+    function getMultTable() {
+      return (MULTIPLIERS[rows] && MULTIPLIERS[rows][risk]) || MULTIPLIERS[12].medium;
     }
 
-    function getBucketColor(mult) {
-      if (mult >= 15) return '#fbbf24';
-      if (mult >= 3) return '#34d399';
-      if (mult >= 1) return '#38bdf8';
-      return '#f87171';
+    function bucketColor(mult) {
+      if (mult >= 20) return '#f43f5e';
+      if (mult >= 5) return '#f59e0b';
+      if (mult >= 1.5) return '#34d399';
+      if (mult >= 1.0) return '#38bdf8';
+      return '#64748b';
     }
 
-    function shouldRequireHoldDrop() {
+    function shouldRequireHold(batchCount) {
+      const total = betAmount * batchCount;
       const bal = V.Economy.getBalance(currency);
-      const betMc = V.Economy.toMcValue(currency, betAmount);
-      if (betMc >= 1000) return true;
-      if (bal > 0 && betAmount >= bal * 0.4) return true;
-      return false;
+      const mc = V.Economy.toMcValue(currency, total);
+      return mc >= 1200 || (bal > 0 && total >= bal * 0.45);
     }
 
-    function getGeometry(w, h) {
-      const buckets = getBuckets();
-      const bucketCount = buckets.length;
-      const topPad = 24;
-      const bottomPad = 48;
-      const usableH = Math.max(120, h - topPad - bottomPad);
-      const rowStep = usableH / (rows + 0.6);
-      const colStep = Math.min(44, (w - 36) / (bucketCount + 1));
-      const centerX = w / 2;
-
-      const pinPos = (r, c) => {
-        const pinsInRow = r + 3;
-        const x = centerX + (c - (pinsInRow - 1) / 2) * colStep;
-        const y = topPad + r * rowStep;
-        return { x, y };
-      };
-
-      const bucketY = topPad + rows * rowStep + 10;
-      const bucketH = Math.max(24, Math.min(34, h - bucketY - 8));
-      const bucketW = Math.max(14, colStep * 0.9);
-
-      const bucketPos = (idx) => {
-        const x = centerX + (idx - (bucketCount - 1) / 2) * colStep;
-        return { x, y: bucketY, w: bucketW, h: bucketH };
-      };
-
-      return { rowStep, colStep, centerX, pinPos, bucketPos, bucketCount };
-    }
-
-    // --- RYSOWANIE SCENY PLINKO ---
-    function resizeCanvas() {
-      if (!canvasEl) return;
-      const rect = canvasEl.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const tw = Math.round(rect.width * dpr);
-      const th = Math.round(rect.height * dpr);
-      if (canvasEl.width !== tw || canvasEl.height !== th) {
-        canvasEl.width = tw;
-        canvasEl.height = th;
-      }
-    }
-
-    function drawFrame(now) {
-      if (!canvasEl) return;
-      if (!ctx) ctx = canvasEl.getContext('2d');
-      if (!ctx) return;
-
-      resizeCanvas();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = canvasEl.width / dpr;
-      const h = canvasEl.height / dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, w, h);
-
-      const geom = getGeometry(w, h);
-      const buckets = getBuckets();
-      const isFull = V && V.Fx && V.Fx.getAnimLevel() === 'full';
-
-      // Piny
-      for (let r = 0; r < rows; r++) {
-        const pinsInRow = r + 3;
-        for (let c = 0; c < pinsInRow; c++) {
-          const pos = geom.pinPos(r, c);
-          const key = `${r}:${c}`;
-          const flashUntil = pegFlashes.get(key) || 0;
-          const hot = flashUntil > now;
-
-          ctx.beginPath();
-          ctx.arc(pos.x, pos.y, hot ? 5.2 : 3.4, 0, Math.PI * 2);
-          ctx.fillStyle = hot ? '#ffffff' : 'rgba(226, 232, 240, 0.72)';
-          if (hot && isFull) {
-            ctx.shadowColor = '#38bdf8';
-            ctx.shadowBlur = 12;
-          } else {
-            ctx.shadowBlur = 0;
-          }
-          ctx.fill();
-        }
-      }
-      ctx.shadowBlur = 0;
-
-      // Koszyki mnożników
-      for (let i = 0; i < buckets.length; i++) {
-        const mult = buckets[i];
-        const col = getBucketColor(mult);
-        const bp = geom.bucketPos(i);
-        const activeHit = bucketFlash.idx === i && bucketFlash.until > now;
-
-        ctx.save();
-        ctx.fillStyle = activeHit ? col : 'rgba(15, 19, 28, 0.92)';
-        ctx.strokeStyle = col;
-        ctx.lineWidth = activeHit ? 2.2 : 1.25;
-        ctx.beginPath();
-        if (typeof ctx.roundRect === 'function') {
-          ctx.roundRect(bp.x - bp.w / 2, bp.y, bp.w, bp.h, 6);
-        } else {
-          ctx.rect(bp.x - bp.w / 2, bp.y, bp.w, bp.h);
-        }
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = activeHit ? '#07090e' : col;
-        ctx.font = `800 ${buckets.length > 14 ? 9 : 10.5}px Inter, system-ui, sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        const label = mult >= 100 ? `${Math.round(mult)}×` : (mult < 1 ? `${mult}×` : `${Number(mult.toFixed(1))}×`);
-        ctx.fillText(label, bp.x, bp.y + bp.h / 2 + 0.5);
-        ctx.restore();
-      }
-
-      // Kulki w locie
-      for (let i = 0; i < balls.length; i++) {
-        const b = balls[i];
-        const stepDur = b.stepMs;
-        const stepElapsed = Math.max(0, now - b.stepStart);
-        const t = Math.min(1, stepElapsed / stepDur);
-        const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-
-        let x = geom.centerX;
-        let y = 8;
-
-        if (b.rowIdx < rows) {
-          const fromPos = b.rowIdx === 0
-            ? { x: geom.centerX, y: 6 }
-            : geom.pinPos(b.rowIdx - 1, b.colPos);
-          const nextCol = b.colPos + b.path[b.rowIdx];
-          const toPos = geom.pinPos(b.rowIdx, nextCol);
-          // Lekkie odbicie w bok w połowie kroku
-          const arcLift = Math.sin(t * Math.PI) * -6;
-          x = fromPos.x + (toPos.x - fromPos.x) * ease;
-          y = fromPos.y + (toPos.y - fromPos.y) * ease + arcLift;
-        } else {
-          const lastPin = geom.pinPos(rows - 1, b.colPos);
-          const bp = geom.bucketPos(b.bucketIndex);
-          x = lastPin.x + (bp.x - lastPin.x) * ease;
-          y = lastPin.y + (bp.y + bp.h * 0.45 - lastPin.y) * ease;
-        }
-
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(x, y, Math.min(8.5, geom.colStep * 0.24), 0, Math.PI * 2);
-        ctx.fillStyle = b.color || '#fbbf24';
-        if (isFull) {
-          ctx.shadowColor = b.color || '#fbbf24';
-          ctx.shadowBlur = 14;
-        }
-        ctx.fill();
-        ctx.restore();
-      }
-    }
-
-    function ensureLoop() {
-      if (rafId !== null) return;
-
-      function frame(now) {
-        if (document.hidden || !rootEl) {
-          rafId = null;
-          return;
-        }
-
-        // Aktualizacja pozycji kulek
-        const completed = [];
-        for (let i = balls.length - 1; i >= 0; i--) {
-          const b = balls[i];
-          const elapsed = now - b.stepStart;
-          if (elapsed >= b.stepMs) {
-            if (b.rowIdx < rows) {
-              const hitCol = b.colPos + b.path[b.rowIdx];
-              pegFlashes.set(`${b.rowIdx}:${hitCol}`, now + 150);
-              V.Audio.playPlinkoPeg(b.rowIdx, rows);
-              b.colPos = hitCol;
-              b.rowIdx += 1;
-              b.stepStart = now;
-            } else {
-              completed.push(b);
-              balls.splice(i, 1);
-            }
-          }
-        }
-
-        // Rozliczenie wylądowanych kulek (koszt był już pobrany atomowo przy zrzucie)
-        if (completed.length > 0) {
-          completed.forEach((b) => settleBall(b, now));
-          updateMetaStrip();
-        }
-
-        drawFrame(now);
-
-        if (balls.length > 0) {
-          rafId = requestAnimationFrame(frame);
-        } else {
-          rafId = null;
-        }
-      }
-
-      rafId = requestAnimationFrame(frame);
-    }
-
-    function settleBall(b, now) {
-      const payout = Math.floor(b.bet * b.multiplier);
-      const xpGain = b.multiplier >= 5 ? 12 : (b.multiplier >= 1 ? 4 : 1);
-
-      V.Economy.transact({
-        credit: payout > 0 ? { [b.currency]: payout } : {},
-        xp: xpGain,
-        statsDelta: { gamesPlayed: 1 },
-        reason: 'plinko_land',
-        backup: payout >= b.bet * 5,
-        history: {
-          type: 'plinko',
-          currency: b.currency,
-          bet: b.bet,
-          payout,
-          multiplier: b.multiplier,
-          risk: b.risk,
-          rows: b.rows
-        }
-      });
-
-      bucketFlash = { idx: b.bucketIndex, until: now + 520 };
-      lastHit = {
-        currency: b.currency,
-        bet: b.bet,
-        multiplier: b.multiplier,
-        payout
-      };
-      pushRecent(lastHit);
-
-      V.Audio.playPlinkoBucket(b.multiplier);
-      if (b.multiplier >= 10 && canvasEl) {
-        V.Fx.celebrateRarity('legendary', 'gold', canvasEl);
-      }
-
-      renderRecent();
-    }
-
-    function pushRecent(entry) {
-      recentDrops.unshift(entry);
-      if (recentDrops.length > 14) recentDrops.pop();
-    }
-
-    // --- ZRZUT KULKI (COMMIT-BEFORE-ANIMATE) ---
-    function dropBall() {
+    function dropBalls(count = 1) {
       if (V.State.isTabLocked()) return;
-
-      const minBet = getMinBet(currency);
+      const n = count === 5 ? 5 : 1;
+      const minB = getMinBet(currency);
       const cleanBet = Math.floor(Number(betAmount) || 0);
-      if (cleanBet < minBet) {
-        V.toast(V.t('plinko.minBetErr', { cur: V.t(`currency.${currency}.short`), min: V.formatNumber(minBet) }), 'error');
+      if (cleanBet < minB) {
+        V.toast(V.t('plk.minBetErr', { cur: V.t(`currency.${currency}.short`), min: V.formatNumber(minB) }), 'error');
         return;
       }
 
-      if (!V.Economy.canAfford(currency, cleanBet)) {
+      const totalCost = cleanBet * n;
+      if (!V.Economy.canAfford(currency, totalCost)) {
         V.toast(V.errorMessage('INSUFFICIENT_FUNDS', { currency }), 'error');
         return;
       }
 
-      const roll = V.Rng.rollPlinkoPath(rows);
-      const buckets = getBuckets();
-      const bucketIndex = Math.max(0, Math.min(buckets.length - 1, roll.bucketIndex));
-      const multiplier = buckets[bucketIndex];
+      const table = getMultTable();
+      const results = [];
+      let totalPayout = 0;
 
-      // Atomowe pobranie stawki przed lotem kulki
+      for (let i = 0; i < n; i++) {
+        const rolled = V.Rng.rollPlinkoPath(rows);
+        const mult = table[rolled.bucketIndex] || 0.2;
+        const payout = Math.floor(cleanBet * mult);
+        totalPayout += payout;
+        results.push({ path: rolled.path, bucketIndex: rolled.bucketIndex, mult, payout, currency, bet: cleanBet });
+      }
+
+      // Atomowe rozliczenie przed animacją
       const tx = V.Economy.transact({
-        spend: { [currency]: cleanBet },
+        spend: { [currency]: totalCost },
+        credit: totalPayout > 0 ? { [currency]: totalPayout } : {},
+        xp: Math.min(40, n * 2),
+        statsDelta: { gamesPlayed: n },
         reason: 'plinko_drop',
-        backup: false
+        immediate: true,
+        backup: totalPayout >= totalCost * 4,
+        history: { type: 'plinko', count: n, rows, risk, totalCost, totalPayout }
       });
 
       if (!tx.ok) {
@@ -477,64 +240,281 @@
         return;
       }
 
-      const animLevel = V.Fx.getAnimLevel();
+      const animLevel = V.Fx && V.Fx.getAnimLevel ? V.Fx.getAnimLevel() : 'full';
       if (animLevel === 'off') {
-        settleBall({
-          currency,
-          bet: cleanBet,
-          risk,
-          rows,
-          bucketIndex,
-          multiplier
-        }, performance.now());
-        updateMetaStrip();
-        drawFrame(performance.now());
+        results.forEach((r) => finalizeBallLand(r));
+        renderControls();
         return;
       }
 
-      const ballColors = ['#fbbf24', '#38bdf8', '#e879f9', '#34d399', '#f87171'];
-      balls.push({
-        id: V.Rng.generateUid('plb'),
-        currency,
-        bet: cleanBet,
-        risk,
-        rows,
-        path: roll.path,
-        bucketIndex,
-        multiplier,
-        rowIdx: 0,
-        colPos: 0,
-        stepStart: performance.now(),
-        stepMs: animLevel === 'medium' ? 58 : 78,
-        color: V.Rng.pickOne(ballColors)
+      const now = performance.now();
+      const stepMs = animLevel === 'medium' ? 58 : 88;
+      results.forEach((r, idx) => {
+        if (balls.length >= 16) balls.shift();
+        balls.push({
+          rows,
+          path: r.path,
+          bucketIndex: r.bucketIndex,
+          mult: r.mult,
+          payout: r.payout,
+          currency: r.currency,
+          bet: r.bet,
+          startAt: now + idx * 110,
+          stepMs,
+          done: false
+        });
       });
 
-      updateMetaStrip();
-      ensureLoop();
+      if (V.Audio) V.Audio.playClick();
+      renderControls();
+      if (rafId === null) {
+        rafId = requestAnimationFrame(renderLoop);
+      }
     }
 
-    // --- RENDEROWANIE INTERFEJSU ---
-    function renderLayout() {
-      if (!rootEl) return;
+    function finalizeBallLand(r) {
+      recentDrops.unshift(r);
+      if (recentDrops.length > 16) recentDrops.pop();
+      renderRecent();
 
-      rootEl.innerHTML = `
-        <div class="v-game-split">
-          <div class="v-box vpl-sidebar" id="vplControlsBox"></div>
+      // Podświetlenie koszyka
+      const bucketEl = rootEl && rootEl.querySelector(`.vpl-bucket[data-vpl-b="${r.bucketIndex}"]`);
+      if (bucketEl) {
+        bucketEl.classList.add('is-hit');
+        setTimeout(() => { if (bucketEl.isConnected) bucketEl.classList.remove('is-hit'); }, 220);
+      }
 
-          <div class="v-stage" id="vplStage" style="padding:14px;gap:10px;">
-            <div class="vpl-canvas-box">
-              <canvas class="vpl-canvas" id="vplCanvas"></canvas>
-            </div>
-            <div class="vpl-meta-row" id="vplMetaRow"></div>
+      if (r.mult >= 10) {
+        if (V.Audio && V.Audio.playRarityDrop) V.Audio.playRarityDrop('epic', 'gold');
+        if (V.Fx && V.Fx.celebrateRarity) V.Fx.celebrateRarity('epic', 'gold', bucketEl || canvasEl);
+      } else if (r.mult >= 1.2) {
+        if (V.Audio && V.Audio.playSell) V.Audio.playSell();
+      } else if (V.Audio && typeof V.Audio.playMineSafe === 'function') {
+        V.Audio.playMineSafe(1);
+      }
+    }
+
+    function drawBoard(now) {
+      if (!canvasEl) return;
+      if (!ctx) ctx = canvasEl.getContext('2d');
+      if (!ctx) return;
+
+      const rect = canvasEl.getBoundingClientRect();
+      const w = Math.max(240, rect.width || 480);
+      const h = Math.max(200, rect.height || 340);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const tw = Math.round(w * dpr);
+      const th = Math.round(h * dpr);
+      if (canvasEl.width !== tw || canvasEl.height !== th) {
+        canvasEl.width = tw;
+        canvasEl.height = th;
+      }
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      const padX = 22;
+      const padTop = 20;
+      const padBottom = 18;
+      const usableW = w - padX * 2;
+      const usableH = h - padTop - padBottom;
+      const spacingX = usableW / (rows + 2);
+      const spacingY = usableH / (rows + 1);
+      const pegR = rows >= 16 ? 2.6 : (rows >= 12 ? 3.2 : 3.8);
+
+      // Rysowanie piramidy pinów
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.72)';
+      for (let r = 0; r < rows; r++) {
+        const pegsInRow = r + 3;
+        const rowY = padTop + (r + 1) * spacingY;
+        const rowWidth = (pegsInRow - 1) * spacingX;
+        const startX = (w - rowWidth) / 2;
+        for (let p = 0; p < pegsInRow; p++) {
+          ctx.beginPath();
+          ctx.arc(startX + p * spacingX, rowY, pegR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Rysowanie lecących kulek
+      for (let i = balls.length - 1; i >= 0; i--) {
+        const b = balls[i];
+        if (now < b.startAt) continue;
+
+        const elapsed = now - b.startAt;
+        const totalSteps = b.rows;
+        const stepFloat = elapsed / b.stepMs;
+
+        if (stepFloat >= totalSteps) {
+          balls.splice(i, 1);
+          finalizeBallLand(b);
+          continue;
+        }
+
+        const stepIdx = Math.floor(stepFloat);
+        const frac = stepFloat - stepIdx;
+
+        // Wyliczamy pozycję X/Y dla bieżącego rzędu
+        let posBefore = 0;
+        for (let k = 0; k < stepIdx; k++) posBefore += b.path[k] === 1 ? 0.5 : -0.5;
+        const dir = b.path[stepIdx] === 1 ? 0.5 : -0.5;
+
+        const xPrev = w / 2 + posBefore * spacingX;
+        const xNext = w / 2 + (posBefore + dir) * spacingX;
+        const yPrev = padTop + stepIdx * spacingY;
+        const yNext = padTop + (stepIdx + 1) * spacingY;
+
+        // Paraboliczny podskok na pinie
+        const bx = xPrev + (xNext - xPrev) * frac;
+        const by = yPrev + (yNext - yPrev) * (frac * frac) - Math.sin(frac * Math.PI) * (spacingY * 0.22);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(bx, by, pegR + 2.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#fde047';
+        ctx.shadowColor = '#fbbf24';
+        ctx.shadowBlur = 10;
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function renderLoop(now) {
+      if (!rootEl) {
+        rafId = null;
+        return;
+      }
+      drawBoard(now);
+      if (balls.length > 0) {
+        rafId = requestAnimationFrame(renderLoop);
+      } else {
+        rafId = null;
+      }
+    }
+
+    function renderBuckets() {
+      const wrap = rootEl && rootEl.querySelector('#vplBuckets');
+      if (!wrap) return;
+      const table = getMultTable();
+      wrap.style.gridTemplateColumns = `repeat(${table.length}, minmax(0, 1fr))`;
+      wrap.innerHTML = table.map((m, idx) => {
+        const bg = bucketColor(m);
+        const lbl = m >= 100 ? String(Math.round(m)) : (m >= 10 ? `${m}×` : `${m}×`);
+        return `<div class="vpl-bucket" data-vpl-b="${idx}" style="background:${bg};">${lbl}</div>`;
+      }).join('');
+    }
+
+    function renderControls() {
+      const box = rootEl && rootEl.querySelector('#vplControls');
+      if (!box) return;
+
+      const bal = V.Economy.getBalance(currency);
+      const shortCur = V.t(`currency.${currency}.short`);
+      const minB = getMinBet(currency);
+      const can1 = betAmount >= minB && bal >= betAmount && !V.State.isTabLocked();
+      const can5 = betAmount >= minB && bal >= betAmount * 5 && !V.State.isTabLocked();
+      const hold1 = can1 && shouldRequireHold(1);
+      const hold5 = can5 && shouldRequireHold(5);
+
+      const curBtns = ALLOWED_CURRENCIES.map((code) => {
+        const active = code === currency;
+        const cDef = V.Catalog.CURRENCIES[code];
+        return `<button type="button" class="v-seg-btn ${active ? 'active' : ''}" data-vpl-cur="${code}" style="flex:1;${active && cDef ? `color:${cDef.color};` : ''}">${V.escapeHtml(V.t(`currency.${code}.short`))}</button>`;
+      }).join('');
+
+      box.innerHTML = `
+        <div class="vpl-field">
+          <div class="vpl-field-head">
+            <span>${V.escapeHtml(V.t('plk.currency'))}</span>
+            <span>${V.formatNumber(bal)} ${V.escapeHtml(shortCur)}</span>
+          </div>
+          <div class="v-seg" style="width:100%;">${curBtns}</div>
+        </div>
+
+        <div class="vpl-field">
+          <div class="vpl-field-head">
+            <span>${V.escapeHtml(V.t('plk.bet'))}</span>
+            <span>≈ ${V.formatNumber(V.Economy.toMcValue(currency, betAmount))} MC</span>
+          </div>
+          <input type="number" id="vplBetInp" class="v-input" min="${minB}" step="1" value="${betAmount}" />
+          <div class="v-btn-row" style="gap:5px;">
+            <button type="button" class="v-btn v-btn-secondary v-btn-sm" data-vpl-mod="half" style="flex:1;padding:5px;">½</button>
+            <button type="button" class="v-btn v-btn-secondary v-btn-sm" data-vpl-mod="double" style="flex:1;padding:5px;">2×</button>
+            <button type="button" class="v-btn v-btn-secondary v-btn-sm" data-vpl-mod="q25" style="flex:1;padding:5px;">25%</button>
+            <button type="button" class="v-btn v-btn-secondary v-btn-sm" data-vpl-mod="max" style="flex:1;padding:5px;">MAX</button>
           </div>
         </div>
 
+        <div class="vpl-field">
+          <div class="vpl-field-head"><span>${V.escapeHtml(V.t('plk.risk'))}</span></div>
+          <div class="v-seg" style="width:100%;">
+            <button type="button" class="v-seg-btn ${risk === 'low' ? 'active' : ''}" data-vpl-risk="low" style="flex:1;">${V.escapeHtml(V.t('plk.riskLow'))}</button>
+            <button type="button" class="v-seg-btn ${risk === 'medium' ? 'active' : ''}" data-vpl-risk="medium" style="flex:1;">${V.escapeHtml(V.t('plk.riskMed'))}</button>
+            <button type="button" class="v-seg-btn ${risk === 'high' ? 'active' : ''}" data-vpl-risk="high" style="flex:1;">${V.escapeHtml(V.t('plk.riskHigh'))}</button>
+          </div>
+        </div>
+
+        <div class="vpl-field">
+          <div class="vpl-field-head"><span>${V.escapeHtml(V.t('plk.rows'))}</span></div>
+          <div class="v-seg" style="width:100%;">
+            <button type="button" class="v-seg-btn ${rows === 8 ? 'active' : ''}" data-vpl-rows="8" style="flex:1;">8</button>
+            <button type="button" class="v-seg-btn ${rows === 12 ? 'active' : ''}" data-vpl-rows="12" style="flex:1;">12</button>
+            <button type="button" class="v-seg-btn ${rows === 16 ? 'active' : ''}" data-vpl-rows="16" style="flex:1;">16</button>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
+          <button type="button"
+            class="v-btn v-btn-accent ${hold1 ? 'v-hold-btn' : ''}"
+            id="vplDrop1Btn"
+            style="width:100%;padding:12px;"
+            ${hold1 ? 'data-hold-ms="800"' : ''}
+            ${can1 ? '' : 'disabled'}>
+            <span>${V.escapeHtml(hold1 ? V.t('plk.btnHold', { n: 1 }) : V.t('plk.btnDrop1'))}</span>
+          </button>
+          <button type="button"
+            class="v-btn v-btn-secondary ${hold5 ? 'v-hold-btn' : ''}"
+            id="vplDrop5Btn"
+            style="width:100%;"
+            ${hold5 ? 'data-hold-ms="850"' : ''}
+            ${can5 ? '' : 'disabled'}>
+            <span>${V.escapeHtml(hold5 ? V.t('plk.btnHold', { n: 5 }) : V.t('plk.btnDrop5'))}</span>
+          </button>
+        </div>
+      `;
+    }
+
+    function renderRecent() {
+      const list = rootEl && rootEl.querySelector('#vplRecent');
+      if (!list) return;
+      if (!recentDrops.length) {
+        list.innerHTML = `<span style="font-size:0.78rem;color:var(--v-text-muted);">${V.escapeHtml(V.t('plk.noRecent'))}</span>`;
+        return;
+      }
+      list.innerHTML = recentDrops.map((r) => {
+        const cls = r.mult >= 5 ? 'is-big' : (r.mult >= 1 ? 'is-win' : 'is-lose');
+        return `<span class="vpl-pill ${cls}">${r.mult}×</span>`;
+      }).join('');
+    }
+
+    function renderLayout() {
+      if (!rootEl) return;
+      rootEl.innerHTML = `
+        <div class="v-game-split">
+          <div class="v-box vpl-sidebar" id="vplControls"></div>
+          <div class="v-stage" style="padding:14px;">
+            <div class="vpl-board-wrap">
+              <canvas class="vpl-canvas" id="vplCanvas"></canvas>
+              <div class="vpl-buckets" id="vplBuckets"></div>
+            </div>
+          </div>
+        </div>
         <div class="v-box">
           <div class="v-box-head">
-            <span class="v-box-label">${V.escapeHtml(V.t('plinko.recent'))}</span>
-            <span style="font-size:0.74rem;color:var(--v-text-muted);">${V.escapeHtml(V.t('plinko.spaceHint'))}</span>
+            <span class="v-box-label">${V.escapeHtml(V.t('plk.recent'))}</span>
+            <span style="font-size:0.74rem;color:var(--v-text-muted);">${V.escapeHtml(V.t('plk.hint'))}</span>
           </div>
-          <div class="vpl-recent-list" id="vplRecentList"></div>
+          <div class="vpl-recent" id="vplRecent"></div>
         </div>
       `;
 
@@ -542,227 +522,105 @@
       ctx = canvasEl ? canvasEl.getContext('2d') : null;
 
       renderControls();
-      updateMetaStrip();
+      renderBuckets();
       renderRecent();
-      drawFrame(performance.now());
+      drawBoard(performance.now());
       bindEvents();
     }
 
-    function renderControls() {
-      const box = rootEl && rootEl.querySelector('#vplControlsBox');
-      if (!box) return;
-
-      const bal = V.Economy.getBalance(currency);
-      const shortCur = V.t(`currency.${currency}.short`);
-      const minBet = getMinBet(currency);
-      const affordable = betAmount >= minBet && bal >= betAmount && !V.State.isTabLocked();
-      const reqHold = affordable && shouldRequireHoldDrop();
-      const lockedConfig = balls.length > 0;
-
-      const curButtons = ALLOWED_CURRENCIES.map((code) => {
-        const active = code === currency;
-        const cDef = V.Catalog.CURRENCIES[code];
-        return `
-          <button type="button" class="v-seg-btn ${active ? 'active' : ''}" data-vpl-cur="${code}"
-            style="flex:1;${active && cDef ? `color:${cDef.color};` : ''}" ${lockedConfig ? 'disabled' : ''}>
-            ${V.escapeHtml(V.t(`currency.${code}.short`))}
-          </button>
-        `;
-      }).join('');
-
-      const riskButtons = [
-        { id: 'low', label: V.t('plinko.riskLow') },
-        { id: 'medium', label: V.t('plinko.riskMedium') },
-        { id: 'high', label: V.t('plinko.riskHigh') }
-      ].map((r) => `
-        <button type="button" class="v-seg-btn ${risk === r.id ? 'active' : ''}" data-vpl-risk="${r.id}" style="flex:1;" ${lockedConfig ? 'disabled' : ''}>
-          ${V.escapeHtml(r.label)}
-        </button>
-      `).join('');
-
-      const rowButtons = [8, 12, 16].map((n) => `
-        <button type="button" class="v-seg-btn ${rows === n ? 'active' : ''}" data-vpl-rows="${n}" style="flex:1;" ${lockedConfig ? 'disabled' : ''}>
-          ${n}
-        </button>
-      `).join('');
-
-      box.innerHTML = `
-        <div class="vpl-field">
-          <div class="vpl-field-head">
-            <span>${V.escapeHtml(V.t('plinko.currency'))}</span>
-            <span>${V.formatNumber(bal)} ${V.escapeHtml(shortCur)}</span>
-          </div>
-          <div class="v-seg" style="width:100%;">${curButtons}</div>
-        </div>
-
-        <div class="vpl-field">
-          <div class="vpl-field-head">
-            <span>${V.escapeHtml(V.t('plinko.bet'))}</span>
-            <span>≈ ${V.formatNumber(V.Economy.toMcValue(currency, betAmount))} MC</span>
-          </div>
-          <input type="number" id="vplBetInput" class="v-input" min="${minBet}" step="1" value="${betAmount}" />
-          <div class="v-btn-row" style="gap:5px;">
-            <button type="button" class="v-btn v-btn-secondary v-btn-sm" data-vpl-betmod="half" style="flex:1;padding:5px;">½</button>
-            <button type="button" class="v-btn v-btn-secondary v-btn-sm" data-vpl-betmod="double" style="flex:1;padding:5px;">2×</button>
-            <button type="button" class="v-btn v-btn-secondary v-btn-sm" data-vpl-betmod="q25" style="flex:1;padding:5px;">25%</button>
-            <button type="button" class="v-btn v-btn-secondary v-btn-sm" data-vpl-betmod="max" style="flex:1;padding:5px;">MAX</button>
-          </div>
-        </div>
-
-        <div class="vpl-field">
-          <div class="vpl-field-head"><span>${V.escapeHtml(V.t('plinko.risk'))}</span></div>
-          <div class="v-seg" style="width:100%;">${riskButtons}</div>
-        </div>
-
-        <div class="vpl-field">
-          <div class="vpl-field-head"><span>${V.escapeHtml(V.t('plinko.rows'))}</span></div>
-          <div class="v-seg" style="width:100%;">${rowButtons}</div>
-        </div>
-
-        <button type="button"
-          class="v-btn v-btn-accent ${reqHold ? 'v-hold-btn' : ''}"
-          id="vplDropBtn"
-          style="width:100%;padding:12px;margin-top:4px;"
-          ${reqHold ? 'data-hold-ms="850"' : ''}
-          ${affordable ? '' : 'disabled'}>
-          <span>${V.escapeHtml(reqHold ? V.t('plinko.btnDropHold') : V.t('plinko.btnDrop'))}</span>
-        </button>
-      `;
-    }
-
-    function updateMetaStrip() {
-      const row = rootEl && rootEl.querySelector('#vplMetaRow');
-      if (!row) return;
-
-      const activeText = balls.length > 0
-        ? `<strong style="color:var(--v-accent);">${V.escapeHtml(V.t('plinko.activeBalls', { n: balls.length }))}</strong>`
-        : `<span>${V.escapeHtml(V.t('plinko.activeBalls', { n: 0 }))}</span>`;
-
-      let hitText = '—';
-      if (lastHit) {
-        const col = getBucketColor(lastHit.multiplier);
-        const shortCur = V.t(`currency.${lastHit.currency}.short`);
-        hitText = `<strong style="color:${col};">${lastHit.multiplier}× (+${V.formatNumber(lastHit.payout)} ${V.escapeHtml(shortCur)})</strong>`;
-      }
-
-      row.innerHTML = `
-        ${activeText}
-        <span>${V.escapeHtml(V.t('plinko.lastHit'))}: ${hitText}</span>
-      `;
-    }
-
-    function renderRecent() {
-      const list = rootEl && rootEl.querySelector('#vplRecentList');
-      if (!list) return;
-      if (!recentDrops.length) {
-        list.innerHTML = `<span style="font-size:0.78rem;color:var(--v-text-muted);">${V.escapeHtml(V.t('plinko.noRecent'))}</span>`;
-        return;
-      }
-      list.innerHTML = recentDrops.map((d) => {
-        const shortCur = V.t(`currency.${d.currency}.short`);
-        const cls = d.multiplier >= 10 ? 'is-mega' : (d.multiplier >= 1 ? 'is-win' : 'is-loss');
-        return `<span class="vpl-pill ${cls}">${d.multiplier}× (+${V.formatCompact(d.payout)} ${V.escapeHtml(shortCur)})</span>`;
-      }).join('');
-    }
-
-    // --- PODPIĘCIE ZDARZEŃ DOM ---
     function bindEvents() {
       if (!rootEl) return;
-      const ctrl = rootEl.querySelector('#vplControlsBox');
+      const ctrl = rootEl.querySelector('#vplControls');
       if (!ctrl) return;
 
       ctrl.addEventListener('click', (e) => {
         const curBtn = e.target.closest('[data-vpl-cur]');
-        if (curBtn && !balls.length) {
+        if (curBtn) {
           currency = curBtn.dataset.vplCur;
           const bal = V.Economy.getBalance(currency);
           const minB = getMinBet(currency);
           betAmount = Math.max(minB, Math.min(bal || minB, currency === 'MC' ? 50 : 1));
-          V.Audio.playClick();
+          if (V.Audio) V.Audio.playClick();
           renderControls();
           return;
         }
-
-        const modBtn = e.target.closest('[data-vpl-betmod]');
+        const modBtn = e.target.closest('[data-vpl-mod]');
         if (modBtn) {
           const bal = V.Economy.getBalance(currency);
           const minB = getMinBet(currency);
-          const act = modBtn.dataset.vplBetmod;
+          const act = modBtn.dataset.vplMod;
           if (act === 'half') betAmount = Math.max(minB, Math.floor(betAmount / 2));
           else if (act === 'double') betAmount = Math.max(minB, Math.min(bal || minB, betAmount * 2));
           else if (act === 'q25') betAmount = Math.max(minB, Math.floor(bal * 0.25));
           else if (act === 'max') betAmount = Math.max(minB, bal);
-          V.Audio.playClick();
+          if (V.Audio) V.Audio.playClick();
           renderControls();
           return;
         }
-
-        const riskBtn = e.target.closest('[data-vpl-risk]');
-        if (riskBtn && !balls.length) {
-          risk = riskBtn.dataset.vplRisk;
-          V.Audio.playClick();
+        const rBtn = e.target.closest('[data-vpl-risk]');
+        if (rBtn) {
+          risk = rBtn.dataset.vplRisk;
+          if (V.Audio) V.Audio.playClick();
           renderControls();
-          drawFrame(performance.now());
+          renderBuckets();
           return;
         }
-
-        const rowsBtn = e.target.closest('[data-vpl-rows]');
-        if (rowsBtn && !balls.length) {
-          rows = Number(rowsBtn.dataset.vplRows) || 12;
-          V.Audio.playClick();
+        const rowBtn = e.target.closest('[data-vpl-rows]');
+        if (rowBtn) {
+          rows = Number(rowBtn.dataset.vplRows) || 12;
+          balls = [];
+          if (V.Audio) V.Audio.playClick();
           renderControls();
-          drawFrame(performance.now());
+          renderBuckets();
+          drawBoard(performance.now());
           return;
         }
-
-        const dropBtn = e.target.closest('#vplDropBtn');
-        if (dropBtn && !dropBtn.disabled && !dropBtn.hasAttribute('data-hold-ms')) {
-          dropBall();
+        const d1 = e.target.closest('#vplDrop1Btn');
+        if (d1 && !d1.disabled && !d1.hasAttribute('data-hold-ms')) {
+          dropBalls(1);
+          return;
+        }
+        const d5 = e.target.closest('#vplDrop5Btn');
+        if (d5 && !d5.disabled && !d5.hasAttribute('data-hold-ms')) {
+          dropBalls(5);
         }
       });
 
       ctrl.addEventListener('vault:holdconfirm', (e) => {
-        const dropBtn = e.target.closest('#vplDropBtn');
-        if (dropBtn && !dropBtn.disabled) {
-          dropBall();
-        }
+        if (e.target.closest('#vplDrop1Btn')) dropBalls(1);
+        else if (e.target.closest('#vplDrop5Btn')) dropBalls(5);
       });
 
       ctrl.addEventListener('input', (e) => {
-        if (e.target && e.target.id === 'vplBetInput') {
+        if (e.target && e.target.id === 'vplBetInp') {
           betAmount = Math.max(0, Math.floor(Number(e.target.value) || 0));
           const bal = V.Economy.getBalance(currency);
           const minB = getMinBet(currency);
-          const btn = ctrl.querySelector('#vplDropBtn');
-          if (btn) btn.disabled = !(betAmount >= minB && bal >= betAmount && !V.State.isTabLocked());
+          const b1 = ctrl.querySelector('#vplDrop1Btn');
+          const b5 = ctrl.querySelector('#vplDrop5Btn');
+          if (b1) b1.disabled = !(betAmount >= minB && bal >= betAmount && !V.State.isTabLocked());
+          if (b5) b5.disabled = !(betAmount >= minB && bal >= betAmount * 5 && !V.State.isTabLocked());
         }
       });
 
       ctrl.addEventListener('change', (e) => {
-        if (e.target && e.target.id === 'vplBetInput') {
+        if (e.target && e.target.id === 'vplBetInp') {
           betAmount = Math.max(getMinBet(currency), Math.floor(Number(e.target.value) || 0));
           renderControls();
         }
       });
     }
 
-    // --- CYKL ŻYCIA MODUŁU ---
     function mount(containerEl, vaultApi) {
       V = vaultApi;
       rootEl = containerEl;
       injectModuleStyles();
-
       balls = [];
-      pegFlashes.clear();
-      bucketFlash = { idx: -1, until: 0 };
-
       renderLayout();
 
-      unsubs.push(V.on('economy:balance', () => {
-        if (rootEl) renderControls();
-      }));
+      unsubs.push(V.on('economy:balance', () => renderControls()));
 
-      resizeHandler = () => drawFrame(performance.now());
+      resizeHandler = () => drawBoard(performance.now());
       window.addEventListener('resize', resizeHandler, { passive: true });
 
       keydownHandler = (e) => {
@@ -770,9 +628,9 @@
         const tag = (e.target && e.target.tagName || '').toLowerCase();
         if (tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'button') return;
         if (document.querySelector('.v-modal-backdrop.open')) return;
-        if (!shouldRequireHoldDrop()) {
+        if (!shouldRequireHold(1)) {
           e.preventDefault();
-          dropBall();
+          dropBalls(1);
         }
       };
       document.addEventListener('keydown', keydownHandler);
@@ -784,7 +642,6 @@
         rafId = null;
       }
       balls = [];
-      pegFlashes.clear();
       unsubs.forEach((fn) => { try { fn(); } catch (e) {} });
       unsubs = [];
       if (resizeHandler) {
@@ -805,30 +662,22 @@
       renderLayout();
     }
 
-    function onThemeChange() {
-      if (!rootEl) return;
-      drawFrame(performance.now());
-    }
-
     return {
       id: 'plinko',
       category: 'games',
       order: 50,
-      icon: '◉',
+      icon: '▾',
       titleKey: 'games.plinko',
       descKey: 'ui.moduleDesc.plinko',
       mount,
       unmount,
-      onLangChange,
-      onThemeChange
+      onLangChange
     };
   }
 
   function registerWithVault(vault) {
     if (!vault || !vault.I18n || typeof vault.registerGame !== 'function') return;
-    Object.keys(PLINKO_DICT).forEach((lang) => {
-      vault.I18n.registerDict(lang, PLINKO_DICT[lang]);
-    });
+    Object.keys(PLINKO_DICT).forEach((lang) => vault.I18n.registerDict(lang, PLINKO_DICT[lang]));
     vault.registerGame(createPlinkoModule());
   }
 
