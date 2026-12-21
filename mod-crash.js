@@ -1,71 +1,68 @@
 /* ==========================================================================
-   MECEPY VAULT — Etap 5 (2/4): Moduł Crash (Rakieta <canvas> + Auto-Cashout)
+   MECEPY VAULT v2 — Moduł Crash (Rakieta na żywo, Auto-Wypłata, ochrona F5)
    Rejestracja: window.MecepyVault.registerGame({ id: 'crash', category: 'games' })
-   Zależności: window.MecepyVault (Etap 1 + Etap 2)
+   Zależności: window.MecepyVault (v2)
    ========================================================================== */
 (function () {
   'use strict';
 
   const CRASH_DICT = {
     pl: {
-      'crash.currency': 'Waluta stawki',
-      'crash.bet': 'Stawka',
-      'crash.autoCashout': 'Auto-Wypłata (0 = wył.)',
-      'crash.btnStart': 'Start rakiety',
-      'crash.btnStartHold': 'Przytrzymaj, aby wystartować',
-      'crash.btnCashout': 'Wypłać {amount}',
-      'crash.statusReady': 'Gotowa do startu',
-      'crash.statusFlying': 'W locie — wypłać przed wybuchem!',
-      'crash.statusCashed': 'Wypłacono przy {mult}× (+{payout})',
-      'crash.statusCrashed': 'Eksplozja przy {mult}×!',
-      'crash.resumed': 'Wznowiono aktywny lot',
-      'crash.resumedWin': 'Podczas nieobecności zadziałała Auto-Wypłata ({mult}×): +{payout}!',
-      'crash.resumedCrash': 'Rakieta eksplodowała podczas nieobecności przy {mult}×.',
-      'crash.recent': 'Historia lotów',
-      'crash.noRecent': 'Brak rozegranych lotów w tej sesji.',
-      'crash.minBetErr': 'Minimalna stawka dla {cur} to {min}.',
-      'crash.spaceHint': 'Spacja: start / wypłata',
-      'crash.instantCrash': 'Natychmiastowa eksplozja (1.00×)!'
+      'cr.currency': 'Waluta stawki',
+      'cr.bet': 'Stawka',
+      'cr.autoCashout': 'Auto-Wypłata (opcjonalnie)',
+      'cr.autoPh': 'np. 2.00 (puste = ręcznie)',
+      'cr.btnLaunch': 'Odpal rakietę',
+      'cr.btnLaunchHold': 'Przytrzymaj, aby odpalić',
+      'cr.btnCashout': 'WYPŁAĆ {amount} ({mult}×)',
+      'cr.statusIdle': 'Gotowa do startu',
+      'cr.statusFlying': 'W locie...',
+      'cr.statusWin': 'Wypłacono przy {mult}× (+{payout})!',
+      'cr.statusCrash': 'EKSPLOZJA przy {point}× — stawka utracona.',
+      'cr.resumedWin': 'Rozliczono wcześniejszy lot (Auto-Wypłata {mult}×: +{payout}).',
+      'cr.resumedCrash': 'Poprzednia rakieta rozbiła się przy {point}×.',
+      'cr.recent': 'Historia lotów',
+      'cr.noRecent': 'Brak zakończonych lotów w tej sesji.',
+      'cr.minBetErr': 'Minimalna stawka dla {cur} to {min}.',
+      'cr.spaceHint': 'Spacja: wypłać w locie (lub ustaw Auto-Wypłatę)'
     },
     en: {
-      'crash.currency': 'Bet currency',
-      'crash.bet': 'Stake',
-      'crash.autoCashout': 'Auto Cashout (0 = off)',
-      'crash.btnStart': 'Launch rocket',
-      'crash.btnStartHold': 'Hold to launch',
-      'crash.btnCashout': 'Cash out {amount}',
-      'crash.statusReady': 'Ready for launch',
-      'crash.statusFlying': 'Flying — cash out before crash!',
-      'crash.statusCashed': 'Cashed out at {mult}× (+{payout})',
-      'crash.statusCrashed': 'Crashed at {mult}×!',
-      'crash.resumed': 'Active flight resumed',
-      'crash.resumedWin': 'Auto Cashout triggered while away ({mult}×): +{payout}!',
-      'crash.resumedCrash': 'Rocket crashed while away at {mult}×.',
-      'crash.recent': 'Recent flights',
-      'crash.noRecent': 'No flights played in this session yet.',
-      'crash.minBetErr': 'Minimum bet for {cur} is {min}.',
-      'crash.spaceHint': 'Space: launch / cash out',
-      'crash.instantCrash': 'Instant crash (1.00×)!'
+      'cr.currency': 'Bet currency',
+      'cr.bet': 'Stake',
+      'cr.autoCashout': 'Auto-Cashout (optional)',
+      'cr.autoPh': 'e.g. 2.00 (empty = manual)',
+      'cr.btnLaunch': 'Launch rocket',
+      'cr.btnLaunchHold': 'Hold to launch',
+      'cr.btnCashout': 'CASH OUT {amount} ({mult}×)',
+      'cr.statusIdle': 'Ready for launch',
+      'cr.statusFlying': 'In flight...',
+      'cr.statusWin': 'Cashed out at {mult}× (+{payout})!',
+      'cr.statusCrash': 'CRASHED at {point}× — stake lost.',
+      'cr.resumedWin': 'Previous flight settled (Auto-Cashout {mult}×: +{payout}).',
+      'cr.resumedCrash': 'Previous rocket crashed at {point}×.',
+      'cr.recent': 'Recent flights',
+      'cr.noRecent': 'No finished flights in this session yet.',
+      'cr.minBetErr': 'Minimum bet for {cur} is {min}.',
+      'cr.spaceHint': 'Space: cash out mid-flight (or set Auto-Cashout)'
     },
     es: {
-      'crash.currency': 'Moneda de apuesta',
-      'crash.bet': 'Apuesta',
-      'crash.autoCashout': 'Retiro automático (0 = no)',
-      'crash.btnStart': 'Lanzar cohete',
-      'crash.btnStartHold': 'Mantén para lanzar',
-      'crash.btnCashout': 'Retirar {amount}',
-      'crash.statusReady': 'Listo para despegar',
-      'crash.statusFlying': 'En vuelo — ¡retira antes de explotar!',
-      'crash.statusCashed': 'Retirado en {mult}× (+{payout})',
-      'crash.statusCrashed': '¡Explosión en {mult}×!',
-      'crash.resumed': 'Vuelo activo reanudado',
-      'crash.resumedWin': 'Retiro automático ejecutado ({mult}×): +{payout}!',
-      'crash.resumedCrash': 'El cohete explotó durante tu ausencia en {mult}×.',
-      'crash.recent': 'Historial de vuelos',
-      'crash.noRecent': 'Sin vuelos jugados en esta sesión.',
-      'crash.minBetErr': 'La apuesta mínima para {cur} es {min}.',
-      'crash.spaceHint': 'Espacio: lanzar / retirar',
-      'crash.instantCrash': '¡Explosión instantánea (1.00×)!'
+      'cr.currency': 'Moneda de apuesta',
+      'cr.bet': 'Apuesta',
+      'cr.autoCashout': 'Auto-Retiro (opcional)',
+      'cr.autoPh': 'ej. 2.00 (vacío = manual)',
+      'cr.btnLaunch': 'Lanzar cohete',
+      'cr.btnLaunchHold': 'Mantén para lanzar',
+      'cr.btnCashout': 'RETIRAR {amount} ({mult}×)',
+      'cr.statusIdle': 'Listo para despegar',
+      'cr.statusFlying': 'En vuelo...',
+      'cr.statusWin': '¡Retiraste en {mult}× (+{payout})!',
+      'cr.statusCrash': 'EXPLOSIÓN en {point}× — apuesta perdida.',
+      'cr.resumedWin': 'Vuelo anterior cobrado (Auto-Retiro {mult}×: +{payout}).',
+      'cr.resumedCrash': 'El cohete anterior explotó en {point}×.',
+      'cr.recent': 'Historial de vuelos',
+      'cr.noRecent': 'Sin vuelos terminados en esta sesión.',
+      'cr.minBetErr': 'La apuesta mínima para {cur} es {min}.',
+      'cr.spaceHint': 'Espacio: retirar en vuelo'
     }
   };
 
@@ -74,16 +71,8 @@
     const style = document.createElement('style');
     style.id = 'vaultModCrashStyles';
     style.textContent = `
-      .vcr-sidebar {
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-      }
-      .vcr-field {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-      }
+      .vcr-sidebar { display: flex; flex-direction: column; gap: 12px; }
+      .vcr-field { display: flex; flex-direction: column; gap: 6px; }
       .vcr-field-head {
         display: flex;
         align-items: center;
@@ -92,88 +81,72 @@
         font-size: 0.74rem;
         color: var(--v-text-muted);
       }
-      .vcr-canvas-box {
+
+      .vcr-screen {
         position: relative;
         width: 100%;
         height: 310px;
         border-radius: var(--v-radius-md);
-        background: radial-gradient(circle at 50% 100%, rgba(56, 189, 248, 0.08), rgba(6, 8, 13, 0.96) 72%);
-        border: 1px solid var(--v-border-strong);
+        background:
+          radial-gradient(circle at 50% 80%, rgba(56, 189, 248, 0.09), rgba(6, 9, 15, 0.98) 72%);
+        border: 1.5px solid var(--v-border-strong);
         overflow: hidden;
-        contain: layout paint;
       }
       .vcr-canvas {
         display: block;
         width: 100%;
         height: 100%;
       }
-      .vcr-overlay {
+      .vcr-overlay-readout {
         position: absolute;
         inset: 0;
+        pointer-events: none;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
         gap: 6px;
-        pointer-events: none;
         padding: 16px;
         text-align: center;
       }
-      .vcr-mult {
-        font-size: clamp(2.4rem, 6vw, 3.8rem);
+      .vcr-mult-big {
+        font-size: clamp(2.5rem, 6vw, 3.8rem);
         font-weight: 800;
         letter-spacing: -0.03em;
         font-variant-numeric: tabular-nums;
         line-height: 1;
         color: var(--v-text);
-        text-shadow: 0 6px 28px rgba(0, 0, 0, 0.85);
-        transition: color 0.15s ease;
+        text-shadow: 0 8px 28px rgba(0, 0, 0, 0.85);
       }
-      .vcr-mult.is-flying { color: #38bdf8; }
-      .vcr-mult.is-high { color: #fbbf24; }
-      .vcr-mult.is-cashed { color: #34d399; }
-      .vcr-mult.is-crashed { color: #f87171; }
+      .vcr-mult-big.is-flying { color: var(--v-accent); }
+      .vcr-mult-big.is-win { color: var(--v-ok); text-shadow: 0 0 28px rgba(52, 211, 153, 0.5); }
+      .vcr-mult-big.is-crash { color: var(--v-danger); text-shadow: 0 0 28px rgba(248, 113, 113, 0.5); }
 
-      .vcr-status {
+      .vcr-sub {
         font-size: 0.84rem;
-        font-weight: 600;
+        font-weight: 700;
         color: var(--v-text-secondary);
         padding: 4px 12px;
         border-radius: 999px;
-        background: rgba(7, 9, 14, 0.72);
+        background: rgba(7, 10, 16, 0.72);
         border: 1px solid var(--v-border);
       }
-      .vcr-status.is-win {
-        color: var(--v-ok);
-        border-color: rgba(52, 211, 153, 0.42);
-      }
-      .vcr-status.is-lose {
-        color: var(--v-danger);
-        border-color: rgba(248, 113, 113, 0.42);
-      }
 
-      .vcr-recent-list {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-      }
+      .vcr-recent { display: flex; flex-wrap: wrap; gap: 6px; }
       .vcr-pill {
         padding: 4px 10px;
         border-radius: 999px;
-        font-size: 0.74rem;
-        font-weight: 700;
+        font-size: 0.73rem;
+        font-weight: 800;
         font-variant-numeric: tabular-nums;
         border: 1px solid var(--v-border);
       }
-      .vcr-pill.is-low { color: #f87171; background: rgba(248, 113, 113, 0.1); border-color: rgba(248, 113, 113, 0.34); }
-      .vcr-pill.is-mid { color: #38bdf8; background: rgba(56, 189, 248, 0.1); border-color: rgba(56, 189, 248, 0.34); }
-      .vcr-pill.is-high { color: #34d399; background: rgba(52, 211, 153, 0.12); border-color: rgba(52, 211, 153, 0.38); }
-      .vcr-pill.is-mega { color: #fbbf24; background: rgba(251, 191, 36, 0.14); border-color: rgba(251, 191, 36, 0.45); }
+      .vcr-pill.is-low { color: var(--v-danger); background: rgba(248, 113, 113, 0.09); border-color: rgba(248, 113, 113, 0.34); }
+      .vcr-pill.is-mid { color: var(--v-ok); background: rgba(52, 211, 153, 0.11); border-color: rgba(52, 211, 153, 0.36); }
+      .vcr-pill.is-high { color: #fde047; background: rgba(251, 191, 36, 0.16); border-color: rgba(251, 191, 36, 0.5); }
 
-      @media (max-width: 600px) {
-        .vcr-canvas-box {
-          height: 248px;
-        }
+      @media (max-width: 640px) {
+        .vcr-screen { height: 250px; }
       }
     `;
     document.head.appendChild(style);
@@ -183,276 +156,118 @@
     let V = null;
     let rootEl = null;
 
-    const HOUSE_EDGE = 0.06; // stałe 94% RTP
+    const HOUSE_EDGE = 0.06;
     const MAX_MULT = 500;
-    const GROWTH_RATE = 0.075; // mult(t) = exp(0.075 * t)
+    const GROWTH_RATE = 0.000145; // mult(t) = e^(GROWTH_RATE * t_ms)
     const ALLOWED_CURRENCIES = ['MC', 'CR', 'NV'];
-    const MIN_BET_BY_CURRENCY = { MC: 10, CR: 1, NV: 1 };
-    const AUTO_PRESETS = [0, 1.5, 2, 5, 10];
+    const MIN_BET_BY_CUR = { MC: 10, CR: 1, NV: 1 };
 
-    // Konfiguracja
     let currency = 'MC';
     let betAmount = 50;
-    let autoCashout = 0; // 0 = wyłączony
+    let autoCashoutStr = '2.00';
 
-    // Stan lotu
-    let phase = 'idle'; // 'idle' | 'flying' | 'cashed' | 'crashed'
     let activeSession = null;
+    let phase = 'idle'; // 'idle' | 'flying' | 'cashed' | 'crashed'
     let currentMult = 1.00;
-    let currentElapsedSec = 0;
-    let lastOutcome = null; // { won, mult, crashPoint, payout, bet, currency, msgKey }
-    let recentFlights = [];
+    let lastOutcome = null;
+    let recentPoints = [];
 
     let canvasEl = null;
     let ctx = null;
     let rafId = null;
+
     let unsubs = [];
     let keydownHandler = null;
     let resizeHandler = null;
 
     function getMinBet(cur) {
-      return MIN_BET_BY_CURRENCY[cur] || 1;
+      return MIN_BET_BY_CUR[cur] || 1;
     }
 
-    function multFromSeconds(sec) {
-      const t = Math.max(0, Number(sec) || 0);
-      return Math.min(MAX_MULT, Math.pow(Math.E, GROWTH_RATE * t));
+    function parseAutoCashout() {
+      const n = Number(String(autoCashoutStr || '').replace(',', '.'));
+      if (!Number.isFinite(n) || n < 1.01) return 0;
+      return Math.min(MAX_MULT, Math.floor(n * 100) / 100);
     }
 
-    function secondsFromMult(mult) {
-      const m = Math.max(1, Number(mult) || 1);
-      return Math.log(m) / GROWTH_RATE;
+    function multAtElapsed(ms) {
+      const t = Math.max(0, Number(ms) || 0);
+      const raw = Math.exp(GROWTH_RATE * t);
+      return Math.min(MAX_MULT, Math.max(1.00, Math.floor(raw * 100) / 100));
     }
 
-    function floorMult(m) {
-      return Math.max(1.00, Math.floor(m * 100) / 100);
-    }
-
-    function shouldRequireHoldStart() {
+    function shouldRequireHold() {
       const bal = V.Economy.getBalance(currency);
       const betMc = V.Economy.toMcValue(currency, betAmount);
-      if (betMc >= 1000) return true;
-      if (bal > 0 && betAmount >= bal * 0.4) return true;
-      return false;
+      return betMc >= 1000 || (bal > 0 && betAmount >= bal * 0.4);
     }
 
-    function stopLoop() {
+    function stopRaf() {
       if (rafId !== null) {
         cancelAnimationFrame(rafId);
         rafId = null;
       }
     }
 
-    // --- RYSOWANIE WYKRESU NA <canvas> ---
-    function resizeCanvas() {
-      if (!canvasEl) return;
-      const rect = canvasEl.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const tw = Math.round(rect.width * dpr);
-      const th = Math.round(rect.height * dpr);
-      if (canvasEl.width !== tw || canvasEl.height !== th) {
-        canvasEl.width = tw;
-        canvasEl.height = th;
-      }
+    function pushPoint(pt) {
+      recentPoints.unshift(pt);
+      if (recentPoints.length > 14) recentPoints.pop();
     }
 
-    function drawGraph(elapsedSec, multVal, statePhase) {
-      if (!canvasEl) return;
-      if (!ctx) ctx = canvasEl.getContext('2d');
-      if (!ctx) return;
-
-      resizeCanvas();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = canvasEl.width / dpr;
-      const h = canvasEl.height / dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, w, h);
-
-      const padL = 44;
-      const padR = 18;
-      const padT = 18;
-      const padB = 26;
-      const plotW = Math.max(20, w - padL - padR);
-      const plotH = Math.max(20, h - padT - padB);
-
-      const maxT = Math.max(8, elapsedSec * 1.18);
-      const maxM = Math.max(2.2, multVal * 1.24);
-
-      const toX = (t) => padL + (t / maxT) * plotW;
-      const toY = (m) => padT + plotH - ((m - 1) / (maxM - 1)) * plotH;
-
-      // Siatka pozioma (mnożniki)
-      ctx.save();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
-      ctx.fillStyle = 'rgba(161, 167, 182, 0.65)';
-      ctx.font = '600 10px Inter, system-ui, sans-serif';
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'middle';
-
-      const ySteps = 4;
-      for (let i = 0; i <= ySteps; i++) {
-        const m = 1 + ((maxM - 1) * i) / ySteps;
-        const y = toY(m);
-        ctx.beginPath();
-        ctx.moveTo(padL, y);
-        ctx.lineTo(w - padR, y);
-        ctx.stroke();
-        ctx.fillText(`${m.toFixed(1)}×`, padL - 7, y);
-      }
-
-      // Linia Auto-Cashout (jeśli ustawiona i widoczna na skali)
-      const targetAuto = activeSession ? activeSession.autoCashout : autoCashout;
-      if (targetAuto >= 1.01 && targetAuto <= maxM) {
-        const ay = toY(targetAuto);
-        ctx.save();
-        ctx.setLineDash([5, 5]);
-        ctx.strokeStyle = 'rgba(52, 211, 153, 0.45)';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(padL, ay);
-        ctx.lineTo(w - padR, ay);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      if (elapsedSec <= 0.01 && statePhase === 'idle') {
-        ctx.restore();
-        return;
-      }
-
-      // Kolor krzywej zależny od fazy i mnożnika
-      let lineColor = '#38bdf8';
-      if (statePhase === 'crashed') lineColor = '#f87171';
-      else if (statePhase === 'cashed') lineColor = '#34d399';
-      else if (multVal >= 5) lineColor = '#fbbf24';
-
-      const steps = 64;
-      const pts = [];
-      for (let i = 0; i <= steps; i++) {
-        const t = (elapsedSec * i) / steps;
-        const m = Math.min(multVal, multFromSeconds(t));
-        pts.push({ x: toX(t), y: toY(m) });
-      }
-
-      // Wypełnienie pod krzywą
-      const areaGrad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
-      areaGrad.addColorStop(0, statePhase === 'crashed'
-        ? 'rgba(248, 113, 113, 0.24)'
-        : (statePhase === 'cashed' ? 'rgba(52, 211, 153, 0.24)' : 'rgba(56, 189, 248, 0.22)'));
-      areaGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-
-      ctx.beginPath();
-      ctx.moveTo(pts[0].x, padT + plotH);
-      for (let i = 0; i < pts.length; i++) {
-        ctx.lineTo(pts[i].x, pts[i].y);
-      }
-      ctx.lineTo(pts[pts.length - 1].x, padT + plotH);
-      ctx.closePath();
-      ctx.fillStyle = areaGrad;
-      ctx.fill();
-
-      // Główna krzywa
-      ctx.beginPath();
-      for (let i = 0; i < pts.length; i++) {
-        if (i === 0) ctx.moveTo(pts[i].x, pts[i].y);
-        else ctx.lineTo(pts[i].x, pts[i].y);
-      }
-      ctx.strokeStyle = lineColor;
-      ctx.lineWidth = 3;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      if (V.Fx.getAnimLevel() === 'full') {
-        ctx.shadowColor = lineColor;
-        ctx.shadowBlur = 14;
-      }
-      ctx.stroke();
-
-      // Punkt rakiety na końcu krzywej
-      const tip = pts[pts.length - 1];
-      ctx.beginPath();
-      ctx.arc(tip.x, tip.y, statePhase === 'crashed' ? 7 : 5.5, 0, Math.PI * 2);
-      ctx.fillStyle = statePhase === 'crashed' ? '#f87171' : '#ffffff';
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // --- START LOTU (ATOMOWY COMMIT PRZED STARTEM) ---
-    function startFlight() {
-      if (phase === 'flying' || activeSession || V.State.isTabLocked()) return;
-
+    // --- START LOTU ---
+    function launchRocket() {
+      if (activeSession || phase === 'flying' || V.State.isTabLocked()) return;
       const s = V.State.getState();
       if (s && s.activeSession && s.activeSession.game !== 'crash') {
         V.toast(V.errorMessage('ACTIVE_SESSION'), 'error');
         return;
       }
 
-      const minBet = getMinBet(currency);
+      const minB = getMinBet(currency);
       const cleanBet = Math.floor(Number(betAmount) || 0);
-      if (cleanBet < minBet) {
-        V.toast(V.t('crash.minBetErr', { cur: V.t(`currency.${currency}.short`), min: V.formatNumber(minBet) }), 'error');
+      if (cleanBet < minB) {
+        V.toast(V.t('cr.minBetErr', { cur: V.t(`currency.${currency}.short`), min: V.formatNumber(minB) }), 'error');
         return;
       }
-
       if (!V.Economy.canAfford(currency, cleanBet)) {
         V.toast(V.errorMessage('INSUFFICIENT_FUNDS', { currency }), 'error');
         return;
       }
 
-      const cleanAuto = autoCashout >= 1.01 ? Math.min(MAX_MULT, Math.round(autoCashout * 100) / 100) : 0;
       const crashPoint = V.Rng.rollCrashPoint(HOUSE_EDGE, MAX_MULT);
+      const autoTarget = parseAutoCashout();
+      const animOff = V.Fx && V.Fx.getAnimLevel && V.Fx.getAnimLevel() === 'off';
 
-      // Natychmiastowa eksplozja na 1.00x (wbudowane 6% house edge)
-      if (crashPoint <= 1.00) {
-        const tx = V.Economy.transact({
-          spend: { [currency]: cleanBet },
-          statsDelta: { gamesPlayed: 1 },
-          reason: 'crash_instant_boom',
-          backup: true,
-          history: { type: 'crash', won: false, currency, bet: cleanBet, crashPoint: 1.00 }
-        });
-        if (!tx.ok) {
-          V.toast(V.errorMessage(tx.errorCode, tx), 'error');
-          return;
-        }
-        phase = 'crashed';
-        currentMult = 1.00;
-        currentElapsedSec = 0.05;
-        lastOutcome = { won: false, mult: 1.00, crashPoint: 1.00, payout: 0, bet: cleanBet, currency, instantBoom: true };
-        pushRecent(1.00);
-        V.Audio.playMineBoom();
-        V.Fx.shake(rootEl && rootEl.querySelector('#vcrStage'), 'medium');
-        renderAll();
-        drawGraph(0.05, 1.00, 'crashed');
-        return;
-      }
+      // Przy animacjach wyłączonych: natychmiastowe rozliczenie z użyciem Auto-Wypłaty (domyślnie 2.00×)
+      if (animOff) {
+        const effTarget = autoTarget >= 1.01 ? autoTarget : 2.00;
+        const won = crashPoint >= effTarget;
+        const payout = won ? Math.floor(cleanBet * effTarget) : 0;
 
-      // Tryb animacji OFF + ustawiony Auto-Cashout -> natychmiastowe rozliczenie
-      if (V.Fx.getAnimLevel() === 'off' && cleanAuto >= 1.01) {
-        const won = crashPoint >= cleanAuto;
-        const payout = won ? Math.floor(cleanBet * cleanAuto) : 0;
         const tx = V.Economy.transact({
           spend: { [currency]: cleanBet },
           credit: won && payout > 0 ? { [currency]: payout } : {},
-          xp: won ? Math.min(80, Math.max(5, Math.round(cleanAuto * 4))) : 2,
+          xp: won ? Math.min(80, Math.max(4, Math.round(effTarget * 3))) : 2,
           statsDelta: { gamesPlayed: 1 },
-          reason: won ? 'crash_auto_win' : 'crash_auto_lose',
-          backup: true,
-          history: { type: 'crash', won, currency, bet: cleanBet, payout, mult: won ? cleanAuto : crashPoint, crashPoint }
+          reason: won ? 'crash_instant_win' : 'crash_instant_lose',
+          immediate: true,
+          backup: won,
+          history: { type: 'crash', won, crashPoint, cashoutMult: won ? effTarget : 0, payout }
         });
         if (!tx.ok) {
           V.toast(V.errorMessage(tx.errorCode, tx), 'error');
           return;
         }
         phase = won ? 'cashed' : 'crashed';
-        currentMult = won ? cleanAuto : crashPoint;
-        currentElapsedSec = secondsFromMult(currentMult);
-        lastOutcome = { won, mult: currentMult, crashPoint, payout, bet: cleanBet, currency };
-        pushRecent(crashPoint);
-        if (won) V.Audio.playSell();
-        else V.Audio.playMineBoom();
-        renderAll();
-        drawGraph(currentElapsedSec, currentMult, phase);
+        currentMult = won ? effTarget : crashPoint;
+        lastOutcome = { won, crashPoint, cashoutMult: effTarget, payout, currency, bet: cleanBet, resumed: false };
+        pushPoint(crashPoint);
+        renderControls();
+        renderReadout();
+        renderRecent();
+        drawGraph(won ? effTarget : crashPoint);
+        if (won && V.Audio) V.Audio.playSell();
+        else if (!won && V.Audio) V.Audio.playError();
         return;
       }
 
@@ -462,13 +277,14 @@
         currency,
         bet: cleanBet,
         crashPoint,
-        autoCashout: cleanAuto,
+        autoCashout: autoTarget,
         startedAt: Date.now()
       };
 
       const tx = V.Economy.transact({
         spend: { [currency]: cleanBet },
         reason: 'crash_start',
+        immediate: true,
         backup: false,
         onMutate: (st) => {
           st.activeSession = session;
@@ -485,132 +301,86 @@
       lastOutcome = null;
       phase = 'flying';
       currentMult = 1.00;
-      currentElapsedSec = 0;
 
-      V.Audio.startCrashEngine();
-      renderAll();
-      runFlightLoop();
-    }
+      if (V.Audio) V.Audio.playClick();
+      renderControls();
+      renderReadout();
 
-    function runFlightLoop() {
-      stopLoop();
-      if (!activeSession || phase !== 'flying') return;
-
-      function tick() {
-        if (!activeSession || phase !== 'flying' || !rootEl) {
-          rafId = null;
-          return;
-        }
-
-        const elapsedSec = Math.max(0, (Date.now() - activeSession.startedAt) / 1000);
-        const rawMult = multFromSeconds(elapsedSec);
-        const mult = floorMult(rawMult);
-
-        // 1. Sprawdzenie Auto-Cashout (przed eksplozją, jeśli crashPoint >= autoCashout)
-        if (
-          activeSession.autoCashout >= 1.01 &&
-          activeSession.crashPoint >= activeSession.autoCashout &&
-          rawMult >= activeSession.autoCashout
-        ) {
-          settleCashout(activeSession.autoCashout, false);
-          return;
-        }
-
-        // 2. Sprawdzenie punktu eksplozji
-        if (rawMult >= activeSession.crashPoint) {
-          settleCrash(false);
-          return;
-        }
-
-        currentElapsedSec = elapsedSec;
-        currentMult = mult;
-
-        V.Audio.updateCrashEngine(mult);
-        updateLiveOverlay();
-        drawGraph(elapsedSec, mult, 'flying');
-
-        rafId = requestAnimationFrame(tick);
+      if (crashPoint <= 1.00) {
+        settleCrash(false);
+        return;
       }
 
-      rafId = requestAnimationFrame(tick);
+      stopRaf();
+      rafId = requestAnimationFrame(flightTick);
     }
 
-    function settleCashout(lockedMult, fromResume = false) {
+    function settleWin(cashoutMult, isResumed = false) {
       if (!activeSession) return;
-      stopLoop();
+      stopRaf();
 
       const sess = activeSession;
-      const mult = floorMult(Math.min(sess.crashPoint, Math.max(1.01, Number(lockedMult) || currentMult)));
-      const payout = Math.floor(sess.bet * mult);
-      const xpGain = Math.min(90, Math.max(5, Math.round(mult * 4)));
+      const safeMult = Math.max(1.01, Math.min(sess.crashPoint, Math.floor(cashoutMult * 100) / 100));
+      const payout = Math.floor(sess.bet * safeMult);
 
       const tx = V.Economy.transact({
         credit: payout > 0 ? { [sess.currency]: payout } : {},
-        xp: xpGain,
+        xp: Math.min(110, Math.max(5, Math.round(safeMult * 4))),
         statsDelta: { gamesPlayed: 1 },
         reason: 'crash_cashout',
+        immediate: true,
         backup: true,
-        history: {
-          type: 'crash',
-          won: true,
-          currency: sess.currency,
-          bet: sess.bet,
-          payout,
-          mult,
-          crashPoint: sess.crashPoint
-        },
+        history: { type: 'crash', won: true, crashPoint: sess.crashPoint, cashoutMult: safeMult, payout },
         onMutate: (st) => {
           st.activeSession = null;
           return true;
         }
       });
 
-      if (!tx.ok) {
-        V.Audio.stopCrashEngine(false);
-        return;
-      }
+      if (!tx.ok) return;
 
       activeSession = null;
       phase = 'cashed';
-      currentMult = mult;
-      currentElapsedSec = secondsFromMult(mult);
-      lastOutcome = { won: true, mult, crashPoint: sess.crashPoint, payout, bet: sess.bet, currency: sess.currency, fromResume };
-      pushRecent(sess.crashPoint);
+      currentMult = safeMult;
+      lastOutcome = {
+        won: true,
+        crashPoint: sess.crashPoint,
+        cashoutMult: safeMult,
+        payout,
+        currency: sess.currency,
+        bet: sess.bet,
+        resumed: isResumed
+      };
+      pushPoint(sess.crashPoint);
 
-      V.Audio.stopCrashEngine('cashout');
-      const stageEl = rootEl && rootEl.querySelector('#vcrStage');
-      if (mult >= 10) {
-        V.Audio.playRarityDrop('legendary', 'gold');
-        V.Fx.celebrateRarity('legendary', 'gold', stageEl);
-      } else if (mult >= 3) {
-        V.Fx.celebrateRarity('rare', 'standard', stageEl);
+      const scr = rootEl && rootEl.querySelector('#vcrScreen');
+      if (safeMult >= 10) {
+        if (V.Audio && V.Audio.playRarityDrop) V.Audio.playRarityDrop('legendary', 'gold');
+        if (V.Fx && V.Fx.celebrateRarity) V.Fx.celebrateRarity('legendary', 'gold', scr);
       } else {
-        V.Fx.burst({ origin: stageEl, count: 24, colors: ['#34d399', '#fbbf24', '#ffffff'], shape: 'spark' });
+        if (V.Audio && V.Audio.playSell) V.Audio.playSell();
+        if (V.Fx && V.Fx.burst) V.Fx.burst({ origin: scr, count: 20, colors: ['#34d399', '#fbbf24', '#ffffff'], shape: 'diamond' });
       }
 
-      renderAll();
-      drawGraph(currentElapsedSec, currentMult, 'cashed');
+      renderControls();
+      renderReadout();
+      renderRecent();
+      drawGraph(safeMult);
     }
 
-    function settleCrash(fromResume = false) {
+    function settleCrash(isResumed = false) {
       if (!activeSession) return;
-      stopLoop();
+      stopRaf();
 
       const sess = activeSession;
       const betMc = V.Economy.toMcValue(sess.currency, sess.bet);
-
       V.Economy.transact({
-        xp: betMc >= 20 ? 2 : 0,
+        xp: betMc >= 20 ? 3 : 0,
         statsDelta: { gamesPlayed: 1 },
         reason: 'crash_boom',
+        immediate: true,
         backup: true,
-        history: {
-          type: 'crash',
-          won: false,
-          currency: sess.currency,
-          bet: sess.bet,
-          crashPoint: sess.crashPoint
-        },
+        history: { type: 'crash', won: false, crashPoint: sess.crashPoint, cashoutMult: 0, payout: 0 },
         onMutate: (st) => {
           st.activeSession = null;
           return true;
@@ -620,120 +390,221 @@
       activeSession = null;
       phase = 'crashed';
       currentMult = sess.crashPoint;
-      currentElapsedSec = secondsFromMult(sess.crashPoint);
-      lastOutcome = { won: false, mult: sess.crashPoint, crashPoint: sess.crashPoint, payout: 0, bet: sess.bet, currency: sess.currency, fromResume };
-      pushRecent(sess.crashPoint);
+      lastOutcome = {
+        won: false,
+        crashPoint: sess.crashPoint,
+        cashoutMult: 0,
+        payout: 0,
+        currency: sess.currency,
+        bet: sess.bet,
+        resumed: isResumed
+      };
+      pushPoint(sess.crashPoint);
 
-      V.Audio.stopCrashEngine(true);
-      V.Fx.shake(rootEl && rootEl.querySelector('#vcrStage'), 'medium');
-      V.Fx.vibrate([50, 30, 75]);
+      if (!isResumed) {
+        if (V.Audio && V.Audio.playMineBoom) V.Audio.playMineBoom();
+        if (V.Fx && V.Fx.shake) V.Fx.shake(rootEl && rootEl.querySelector('#vcrScreen'), 'medium');
+        if (V.Fx && V.Fx.vibrate) V.Fx.vibrate([70, 35, 90]);
+      }
 
-      renderAll();
-      drawGraph(currentElapsedSec, currentMult, 'crashed');
+      renderControls();
+      renderReadout();
+      renderRecent();
+      drawGraph(sess.crashPoint);
     }
 
-    function manualCashout() {
-      if (phase !== 'flying' || !activeSession) return;
-      const elapsedSec = Math.max(0, (Date.now() - activeSession.startedAt) / 1000);
-      const rawMult = multFromSeconds(elapsedSec);
-      if (rawMult >= activeSession.crashPoint) {
+    function flightTick() {
+      if (!activeSession || phase !== 'flying' || !rootEl) {
+        rafId = null;
+        return;
+      }
+
+      const elapsed = Date.now() - activeSession.startedAt;
+      const m = multAtElapsed(elapsed);
+
+      if (activeSession.autoCashout >= 1.01 && m >= activeSession.autoCashout && activeSession.autoCashout <= activeSession.crashPoint) {
+        settleWin(activeSession.autoCashout, false);
+        return;
+      }
+
+      if (m >= activeSession.crashPoint) {
         settleCrash(false);
         return;
       }
-      if (rawMult < 1.01) return;
-      settleCashout(floorMult(rawMult), false);
+
+      currentMult = m;
+      renderReadout();
+      updateLiveCashoutButton();
+      drawGraph(m);
+      rafId = requestAnimationFrame(flightTick);
     }
 
-    function pushRecent(crashPoint) {
-      recentFlights.unshift(crashPoint);
-      if (recentFlights.length > 14) recentFlights.pop();
+    function drawGraph(mult) {
+      if (!canvasEl) return;
+      if (!ctx) ctx = canvasEl.getContext('2d');
+      if (!ctx) return;
+
+      const rect = canvasEl.getBoundingClientRect();
+      const w = Math.max(200, rect.width || 400);
+      const h = Math.max(150, rect.height || 260);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const tw = Math.round(w * dpr);
+      const th = Math.round(h * dpr);
+      if (canvasEl.width !== tw || canvasEl.height !== th) {
+        canvasEl.width = tw;
+        canvasEl.height = th;
+      }
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      // Siatka tła
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i <= 4; i++) {
+        const gy = (h / 5) * i;
+        ctx.beginPath();
+        ctx.moveTo(0, gy);
+        ctx.lineTo(w, gy);
+        ctx.stroke();
+      }
+
+      const m = Math.max(1.00, Number(mult) || 1.00);
+      const padL = 24;
+      const padB = 26;
+      const padR = 24;
+      const padT = 24;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      // Zakres wizualny rośnie płynnie z mnożnikiem
+      const maxScale = Math.max(2.2, m * 1.18);
+      const progress = Math.min(1, Math.log(m) / Math.log(maxScale));
+      const steps = 40;
+
+      const lineColor = phase === 'crashed' ? '#f87171' : (phase === 'cashed' ? '#34d399' : '#38bdf8');
+      const fillColor = phase === 'crashed'
+        ? 'rgba(248, 113, 113, 0.16)'
+        : (phase === 'cashed' ? 'rgba(52, 211, 153, 0.16)' : 'rgba(56, 189, 248, 0.16)');
+
+      if (m <= 1.00 && phase === 'idle') return;
+
+      ctx.beginPath();
+      let endX = padL;
+      let endY = h - padB;
+
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const px = padL + u * plotW * Math.max(0.08, progress);
+        const curveVal = Math.pow(u, 1.85);
+        const py = (h - padB) - curveVal * plotH * Math.min(0.95, (m - 1) / (maxScale - 1));
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+        endX = px;
+        endY = py;
+      }
+
+      // Wypełnienie pod krzywą
+      ctx.save();
+      ctx.lineTo(endX, h - padB);
+      ctx.lineTo(padL, h - padB);
+      ctx.closePath();
+      ctx.fillStyle = fillColor;
+      ctx.fill();
+      ctx.restore();
+
+      // Krzywa lotu
+      ctx.strokeStyle = lineColor;
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      // Punkt rakiety na końcu krzywej
+      ctx.beginPath();
+      ctx.arc(endX, endY, 6, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = lineColor;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
     }
 
-    // --- RENDEROWANIE INTERFEJSU ---
-    function renderLayout() {
-      if (!rootEl) return;
+    function updateLiveCashoutButton() {
+      const btn = rootEl && rootEl.querySelector('#vcrCashoutBtn');
+      if (!btn || !activeSession) return;
+      const payout = Math.floor(activeSession.bet * currentMult);
+      const shortCur = V.t(`currency.${activeSession.currency}.short`);
+      btn.textContent = V.t('cr.btnCashout', {
+        amount: `${V.formatNumber(payout)} ${shortCur}`,
+        mult: currentMult.toFixed(2)
+      });
+    }
 
-      rootEl.innerHTML = `
-        <div class="v-game-split">
-          <div class="v-box vcr-sidebar" id="vcrControlsBox"></div>
+    function renderReadout() {
+      const big = rootEl && rootEl.querySelector('#vcrMultBig');
+      const sub = rootEl && rootEl.querySelector('#vcrSub');
+      if (!big || !sub) return;
 
-          <div class="v-stage" id="vcrStage" style="padding:16px;">
-            <div class="vcr-canvas-box">
-              <canvas class="vcr-canvas" id="vcrCanvas"></canvas>
-              <div class="vcr-overlay">
-                <div class="vcr-mult" id="vcrMultEl">1.00×</div>
-                <div class="vcr-status" id="vcrStatusEl"></div>
-              </div>
-            </div>
-          </div>
-        </div>
+      big.textContent = `${currentMult.toFixed(2)}×`;
+      big.className = `vcr-mult-big ${phase === 'flying' ? 'is-flying' : (phase === 'cashed' ? 'is-win' : (phase === 'crashed' ? 'is-crash' : ''))}`;
 
-        <div class="v-box">
-          <div class="v-box-head">
-            <span class="v-box-label">${V.escapeHtml(V.t('crash.recent'))}</span>
-            <span style="font-size:0.74rem;color:var(--v-text-muted);">${V.escapeHtml(V.t('crash.spaceHint'))}</span>
-          </div>
-          <div class="vcr-recent-list" id="vcrRecentList"></div>
-        </div>
-      `;
-
-      canvasEl = rootEl.querySelector('#vcrCanvas');
-      ctx = canvasEl ? canvasEl.getContext('2d') : null;
-
-      renderAll();
-      drawGraph(currentElapsedSec, currentMult, phase);
-      bindEvents();
+      if (phase === 'flying') {
+        sub.textContent = V.t('cr.statusFlying');
+        sub.style.color = 'var(--v-accent)';
+      } else if (phase === 'cashed' && lastOutcome) {
+        const pStr = `${V.formatNumber(lastOutcome.payout)} ${V.t(`currency.${lastOutcome.currency}.short`)}`;
+        sub.textContent = V.t(lastOutcome.resumed ? 'cr.resumedWin' : 'cr.statusWin', {
+          mult: lastOutcome.cashoutMult.toFixed(2),
+          payout: pStr
+        });
+        sub.style.color = 'var(--v-ok)';
+      } else if (phase === 'crashed' && lastOutcome) {
+        sub.textContent = V.t(lastOutcome.resumed ? 'cr.resumedCrash' : 'cr.statusCrash', {
+          point: lastOutcome.crashPoint.toFixed(2)
+        });
+        sub.style.color = 'var(--v-danger)';
+      } else {
+        sub.textContent = V.t('cr.statusIdle');
+        sub.style.color = 'var(--v-text-secondary)';
+      }
     }
 
     function renderControls() {
-      const box = rootEl && rootEl.querySelector('#vcrControlsBox');
+      const box = rootEl && rootEl.querySelector('#vcrControls');
       if (!box) return;
 
       const flying = phase === 'flying' && Boolean(activeSession);
       const curCode = flying ? activeSession.currency : currency;
       const curBet = flying ? activeSession.bet : betAmount;
-      const curAuto = flying ? activeSession.autoCashout : autoCashout;
       const bal = V.Economy.getBalance(curCode);
       const shortCur = V.t(`currency.${curCode}.short`);
 
-      const curButtons = ALLOWED_CURRENCIES.map((code) => {
+      const curBtns = ALLOWED_CURRENCIES.map((code) => {
         const active = code === curCode;
         const cDef = V.Catalog.CURRENCIES[code];
-        return `
-          <button type="button" class="v-seg-btn ${active ? 'active' : ''}" data-vcr-cur="${code}"
-            style="flex:1;${active && cDef ? `color:${cDef.color};` : ''}" ${flying ? 'disabled' : ''}>
-            ${V.escapeHtml(V.t(`currency.${code}.short`))}
-          </button>
-        `;
+        return `<button type="button" class="v-seg-btn ${active ? 'active' : ''}" data-vcr-cur="${code}" style="flex:1;${active && cDef ? `color:${cDef.color};` : ''}" ${flying ? 'disabled' : ''}>${V.escapeHtml(V.t(`currency.${code}.short`))}</button>`;
       }).join('');
-
-      const autoBtns = AUTO_PRESETS.map((val) => `
-        <button type="button" class="v-btn v-btn-secondary v-btn-sm ${Number(curAuto) === val ? 'v-btn-accent' : ''}"
-          data-vcr-auto="${val}" style="flex:1;padding:5px 2px;font-size:0.72rem;" ${flying ? 'disabled' : ''}>
-          ${val === 0 ? 'OFF' : `${val}×`}
-        </button>
-      `).join('');
 
       let actionHtml = '';
       if (flying) {
-        const livePayout = Math.floor(activeSession.bet * currentMult);
+        const payout = Math.floor(activeSession.bet * currentMult);
         actionHtml = `
-          <button type="button" class="v-btn v-btn-ok" id="vcrCashoutBtn" style="width:100%;padding:13px;font-size:0.95rem;">
-            ${V.escapeHtml(V.t('crash.btnCashout', { amount: `${V.formatNumber(livePayout)} ${shortCur}` }))}
+          <button type="button" class="v-btn v-btn-ok" id="vcrCashoutBtn" style="width:100%;padding:14px;font-size:0.96rem;">
+            ${V.escapeHtml(V.t('cr.btnCashout', { amount: `${V.formatNumber(payout)} ${shortCur}`, mult: currentMult.toFixed(2) }))}
           </button>
         `;
       } else {
-        const minBet = getMinBet(curCode);
-        const affordable = curBet >= minBet && V.Economy.canAfford(curCode, curBet) && !V.State.isTabLocked();
-        const reqHold = affordable && shouldRequireHoldStart();
+        const minB = getMinBet(curCode);
+        const affordable = curBet >= minB && bal >= curBet && !V.State.isTabLocked();
+        const reqHold = affordable && shouldRequireHold();
         actionHtml = `
           <button type="button"
             class="v-btn v-btn-accent ${reqHold ? 'v-hold-btn' : ''}"
-            id="vcrStartBtn"
+            id="vcrLaunchBtn"
             style="width:100%;padding:13px;font-size:0.95rem;"
             ${reqHold ? 'data-hold-ms="850"' : ''}
             ${affordable ? '' : 'disabled'}>
-            <span>${V.escapeHtml(reqHold ? V.t('crash.btnStartHold') : V.t('crash.btnStart'))}</span>
+            <span>${V.escapeHtml(reqHold ? V.t('cr.btnLaunchHold') : V.t('cr.btnLaunch'))}</span>
           </button>
         `;
       }
@@ -741,220 +612,182 @@
       box.innerHTML = `
         <div class="vcr-field">
           <div class="vcr-field-head">
-            <span>${V.escapeHtml(V.t('crash.currency'))}</span>
+            <span>${V.escapeHtml(V.t('cr.currency'))}</span>
             <span>${V.formatNumber(bal)} ${V.escapeHtml(shortCur)}</span>
           </div>
-          <div class="v-seg" style="width:100%;">${curButtons}</div>
+          <div class="v-seg" style="width:100%;">${curBtns}</div>
         </div>
 
         <div class="vcr-field">
           <div class="vcr-field-head">
-            <span>${V.escapeHtml(V.t('crash.bet'))}</span>
+            <span>${V.escapeHtml(V.t('cr.bet'))}</span>
             <span>≈ ${V.formatNumber(V.Economy.toMcValue(curCode, curBet))} MC</span>
           </div>
-          <input type="number" id="vcrBetInput" class="v-input" min="${getMinBet(curCode)}" step="1" value="${curBet}" ${flying ? 'disabled' : ''} />
+          <input type="number" id="vcrBetInp" class="v-input" min="${getMinBet(curCode)}" step="1" value="${curBet}" ${flying ? 'disabled' : ''} />
           <div class="v-btn-row" style="gap:5px;">
-            <button type="button" class="v-btn v-btn-secondary v-btn-sm" data-vcr-betmod="half" style="flex:1;padding:5px;" ${flying ? 'disabled' : ''}>½</button>
-            <button type="button" class="v-btn v-btn-secondary v-btn-sm" data-vcr-betmod="double" style="flex:1;padding:5px;" ${flying ? 'disabled' : ''}>2×</button>
-            <button type="button" class="v-btn v-btn-secondary v-btn-sm" data-vcr-betmod="q25" style="flex:1;padding:5px;" ${flying ? 'disabled' : ''}>25%</button>
-            <button type="button" class="v-btn v-btn-secondary v-btn-sm" data-vcr-betmod="max" style="flex:1;padding:5px;" ${flying ? 'disabled' : ''}>MAX</button>
+            <button type="button" class="v-btn v-btn-secondary v-btn-sm" data-vcr-mod="half" style="flex:1;padding:5px;" ${flying ? 'disabled' : ''}>½</button>
+            <button type="button" class="v-btn v-btn-secondary v-btn-sm" data-vcr-mod="double" style="flex:1;padding:5px;" ${flying ? 'disabled' : ''}>2×</button>
+            <button type="button" class="v-btn v-btn-secondary v-btn-sm" data-vcr-mod="q25" style="flex:1;padding:5px;" ${flying ? 'disabled' : ''}>25%</button>
+            <button type="button" class="v-btn v-btn-secondary v-btn-sm" data-vcr-mod="max" style="flex:1;padding:5px;" ${flying ? 'disabled' : ''}>MAX</button>
           </div>
         </div>
 
         <div class="vcr-field">
           <div class="vcr-field-head">
-            <span>${V.escapeHtml(V.t('crash.autoCashout'))}</span>
-            <strong style="color:var(--v-text);">${curAuto >= 1.01 ? `${curAuto}×` : 'OFF'}</strong>
+            <span>${V.escapeHtml(V.t('cr.autoCashout'))}</span>
           </div>
-          <input type="number" id="vcrAutoInput" class="v-input" min="0" max="${MAX_MULT}" step="0.1" value="${curAuto}" ${flying ? 'disabled' : ''} />
-          <div class="v-btn-row" style="gap:4px;">${autoBtns}</div>
+          <input type="number" id="vcrAutoInp" class="v-input" min="1.01" max="${MAX_MULT}" step="0.1"
+            placeholder="${V.escapeHtml(V.t('cr.autoPh'))}" value="${V.escapeHtml(autoCashoutStr)}" ${flying ? 'disabled' : ''} />
         </div>
 
         <div style="margin-top:4px;">${actionHtml}</div>
       `;
     }
 
-    function updateLiveOverlay() {
-      const multEl = rootEl && rootEl.querySelector('#vcrMultEl');
-      const statusEl = rootEl && rootEl.querySelector('#vcrStatusEl');
-      const cashBtn = rootEl && rootEl.querySelector('#vcrCashoutBtn');
-
-      if (multEl) {
-        multEl.textContent = `${currentMult.toFixed(2)}×`;
-        multEl.className = 'vcr-mult';
-        if (phase === 'flying') multEl.classList.add(currentMult >= 5 ? 'is-high' : 'is-flying');
-        else if (phase === 'cashed') multEl.classList.add('is-cashed');
-        else if (phase === 'crashed') multEl.classList.add('is-crashed');
-      }
-
-      if (statusEl) {
-        statusEl.className = 'vcr-status';
-        if (phase === 'idle') {
-          statusEl.textContent = V.t('crash.statusReady');
-        } else if (phase === 'flying') {
-          statusEl.textContent = V.t('crash.statusFlying');
-        } else if (phase === 'cashed' && lastOutcome) {
-          statusEl.classList.add('is-win');
-          const payoutStr = `${V.formatNumber(lastOutcome.payout)} ${V.t(`currency.${lastOutcome.currency}.short`)}`;
-          statusEl.textContent = V.t(lastOutcome.fromResume ? 'crash.resumedWin' : 'crash.statusCashed', {
-            mult: lastOutcome.mult.toFixed(2),
-            payout: payoutStr
-          });
-        } else if (phase === 'crashed' && lastOutcome) {
-          statusEl.classList.add('is-lose');
-          if (lastOutcome.instantBoom) {
-            statusEl.textContent = V.t('crash.instantCrash');
-          } else {
-            statusEl.textContent = V.t(lastOutcome.fromResume ? 'crash.resumedCrash' : 'crash.statusCrashed', {
-              mult: lastOutcome.crashPoint.toFixed(2)
-            });
-          }
-        }
-      }
-
-      if (cashBtn && activeSession && phase === 'flying') {
-        const livePayout = Math.floor(activeSession.bet * currentMult);
-        const shortCur = V.t(`currency.${activeSession.currency}.short`);
-        cashBtn.textContent = V.t('crash.btnCashout', { amount: `${V.formatNumber(livePayout)} ${shortCur}` });
-      }
-    }
-
     function renderRecent() {
-      const list = rootEl && rootEl.querySelector('#vcrRecentList');
+      const list = rootEl && rootEl.querySelector('#vcrRecent');
       if (!list) return;
-      if (!recentFlights.length) {
-        list.innerHTML = `<span style="font-size:0.78rem;color:var(--v-text-muted);">${V.escapeHtml(V.t('crash.noRecent'))}</span>`;
+      if (!recentPoints.length) {
+        list.innerHTML = `<span style="font-size:0.78rem;color:var(--v-text-muted);">${V.escapeHtml(V.t('cr.noRecent'))}</span>`;
         return;
       }
-      list.innerHTML = recentFlights.map((pt) => {
-        const cls = pt < 1.5 ? 'is-low' : (pt < 3 ? 'is-mid' : (pt < 10 ? 'is-high' : 'is-mega'));
+      list.innerHTML = recentPoints.map((pt) => {
+        const cls = pt >= 10 ? 'is-high' : (pt >= 2 ? 'is-mid' : 'is-low');
         return `<span class="vcr-pill ${cls}">${pt.toFixed(2)}×</span>`;
       }).join('');
     }
 
-    function renderAll() {
+    function renderLayout() {
+      if (!rootEl) return;
+      rootEl.innerHTML = `
+        <div class="v-game-split">
+          <div class="v-box vcr-sidebar" id="vcrControls"></div>
+          <div class="v-stage" style="padding:14px;">
+            <div class="vcr-screen" id="vcrScreen">
+              <canvas class="vcr-canvas" id="vcrCanvas"></canvas>
+              <div class="vcr-overlay-readout">
+                <div class="vcr-mult-big" id="vcrMultBig">1.00×</div>
+                <div class="vcr-sub" id="vcrSub"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="v-box">
+          <div class="v-box-head">
+            <span class="v-box-label">${V.escapeHtml(V.t('cr.recent'))}</span>
+            <span style="font-size:0.74rem;color:var(--v-text-muted);">${V.escapeHtml(V.t('cr.spaceHint'))}</span>
+          </div>
+          <div class="vcr-recent" id="vcrRecent"></div>
+        </div>
+      `;
+
+      canvasEl = rootEl.querySelector('#vcrCanvas');
+      ctx = canvasEl ? canvasEl.getContext('2d') : null;
+
       renderControls();
-      updateLiveOverlay();
+      renderReadout();
       renderRecent();
+      drawGraph(currentMult);
+      bindEvents();
     }
 
-    // --- PODPIĘCIE ZDARZEŃ DOM ---
     function bindEvents() {
       if (!rootEl) return;
+      const ctrl = rootEl.querySelector('#vcrControls');
+      if (!ctrl) return;
 
-      const ctrl = rootEl.querySelector('#vcrControlsBox');
-      if (ctrl) {
-        ctrl.addEventListener('click', (e) => {
-          const curBtn = e.target.closest('[data-vcr-cur]');
-          if (curBtn && phase !== 'flying') {
-            currency = curBtn.dataset.vcrCur;
-            const bal = V.Economy.getBalance(currency);
-            const minB = getMinBet(currency);
-            betAmount = Math.max(minB, Math.min(bal || minB, currency === 'MC' ? 50 : 1));
-            V.Audio.playClick();
-            renderControls();
-            return;
-          }
+      ctrl.addEventListener('click', (e) => {
+        const curBtn = e.target.closest('[data-vcr-cur]');
+        if (curBtn && phase !== 'flying') {
+          currency = curBtn.dataset.vcrCur;
+          const bal = V.Economy.getBalance(currency);
+          const minB = getMinBet(currency);
+          betAmount = Math.max(minB, Math.min(bal || minB, currency === 'MC' ? 50 : 1));
+          if (V.Audio) V.Audio.playClick();
+          renderControls();
+          return;
+        }
+        const modBtn = e.target.closest('[data-vcr-mod]');
+        if (modBtn && phase !== 'flying') {
+          const bal = V.Economy.getBalance(currency);
+          const minB = getMinBet(currency);
+          const act = modBtn.dataset.vcrMod;
+          if (act === 'half') betAmount = Math.max(minB, Math.floor(betAmount / 2));
+          else if (act === 'double') betAmount = Math.max(minB, Math.min(bal || minB, betAmount * 2));
+          else if (act === 'q25') betAmount = Math.max(minB, Math.floor(bal * 0.25));
+          else if (act === 'max') betAmount = Math.max(minB, bal);
+          if (V.Audio) V.Audio.playClick();
+          renderControls();
+          return;
+        }
+        const lBtn = e.target.closest('#vcrLaunchBtn');
+        if (lBtn && !lBtn.disabled && !lBtn.hasAttribute('data-hold-ms')) {
+          launchRocket();
+          return;
+        }
+        if (e.target.closest('#vcrCashoutBtn') && activeSession && phase === 'flying') {
+          settleWin(currentMult, false);
+        }
+      });
 
-          const modBtn = e.target.closest('[data-vcr-betmod]');
-          if (modBtn && phase !== 'flying') {
-            const bal = V.Economy.getBalance(currency);
-            const minB = getMinBet(currency);
-            const act = modBtn.dataset.vcrBetmod;
-            if (act === 'half') betAmount = Math.max(minB, Math.floor(betAmount / 2));
-            else if (act === 'double') betAmount = Math.max(minB, Math.min(bal || minB, betAmount * 2));
-            else if (act === 'q25') betAmount = Math.max(minB, Math.floor(bal * 0.25));
-            else if (act === 'max') betAmount = Math.max(minB, bal);
-            V.Audio.playClick();
-            renderControls();
-            return;
-          }
+      ctrl.addEventListener('vault:holdconfirm', (e) => {
+        const lBtn = e.target.closest('#vcrLaunchBtn');
+        if (lBtn && !lBtn.disabled) launchRocket();
+      });
 
-          const autoBtn = e.target.closest('[data-vcr-auto]');
-          if (autoBtn && phase !== 'flying') {
-            autoCashout = Number(autoBtn.dataset.vcrAuto) || 0;
-            V.Audio.playClick();
-            renderControls();
-            drawGraph(currentElapsedSec, currentMult, phase);
-            return;
-          }
+      ctrl.addEventListener('input', (e) => {
+        if (phase === 'flying' || !e.target) return;
+        if (e.target.id === 'vcrBetInp') {
+          betAmount = Math.max(0, Math.floor(Number(e.target.value) || 0));
+          const bal = V.Economy.getBalance(currency);
+          const minB = getMinBet(currency);
+          const lBtn = ctrl.querySelector('#vcrLaunchBtn');
+          if (lBtn) lBtn.disabled = !(betAmount >= minB && bal >= betAmount && !V.State.isTabLocked());
+        } else if (e.target.id === 'vcrAutoInp') {
+          autoCashoutStr = e.target.value;
+        }
+      });
 
-          const startBtn = e.target.closest('#vcrStartBtn');
-          if (startBtn && !startBtn.disabled && !startBtn.hasAttribute('data-hold-ms')) {
-            startFlight();
-            return;
-          }
-
-          const cashBtn = e.target.closest('#vcrCashoutBtn');
-          if (cashBtn && !cashBtn.disabled) {
-            manualCashout();
-          }
-        });
-
-        ctrl.addEventListener('vault:holdconfirm', (e) => {
-          const startBtn = e.target.closest('#vcrStartBtn');
-          if (startBtn && !startBtn.disabled) {
-            startFlight();
-          }
-        });
-
-        ctrl.addEventListener('input', (e) => {
-          if (phase === 'flying') return;
-          if (e.target && e.target.id === 'vcrBetInput') {
-            betAmount = Math.max(0, Math.floor(Number(e.target.value) || 0));
-            const bal = V.Economy.getBalance(currency);
-            const minB = getMinBet(currency);
-            const startBtn = ctrl.querySelector('#vcrStartBtn');
-            if (startBtn) startBtn.disabled = !(betAmount >= minB && bal >= betAmount && !V.State.isTabLocked());
-          } else if (e.target && e.target.id === 'vcrAutoInput') {
-            const v = Number(e.target.value);
-            autoCashout = Number.isFinite(v) && v >= 1.01 ? Math.min(MAX_MULT, Math.round(v * 100) / 100) : 0;
-            drawGraph(currentElapsedSec, currentMult, phase);
-          }
-        });
-
-        ctrl.addEventListener('change', (e) => {
-          if (phase === 'flying') return;
-          if (e.target && e.target.id === 'vcrBetInput') {
-            betAmount = Math.max(getMinBet(currency), Math.floor(Number(e.target.value) || 0));
-            renderControls();
-          } else if (e.target && e.target.id === 'vcrAutoInput') {
-            renderControls();
-          }
-        });
-      }
+      ctrl.addEventListener('change', (e) => {
+        if (phase === 'flying' || !e.target) return;
+        if (e.target.id === 'vcrBetInp') {
+          betAmount = Math.max(getMinBet(currency), Math.floor(Number(e.target.value) || 0));
+          renderControls();
+        }
+      });
     }
 
-    // --- CYKL ŻYCIA MODUŁU ---
     function mount(containerEl, vaultApi) {
       V = vaultApi;
       rootEl = containerEl;
       injectModuleStyles();
 
+      const existing = V.getActiveSession('crash');
+      activeSession = null;
+      phase = 'idle';
+      currentMult = 1.00;
+      lastOutcome = null;
+
       renderLayout();
 
-      // Wznawianie aktywnej sesji po odświeżeniu karty (F5)
-      const existing = V.getActiveSession('crash');
-      if (existing && typeof existing.crashPoint === 'number') {
+      // Bezpieczne wznowienie lub rozliczenie sesji po F5
+      if (existing && Number.isFinite(Number(existing.crashPoint))) {
         activeSession = existing;
         currency = existing.currency || 'MC';
         betAmount = existing.bet || 50;
-        autoCashout = existing.autoCashout || 0;
+        const elapsed = Math.max(0, Date.now() - (existing.startedAt || 0));
+        const liveM = multAtElapsed(elapsed);
 
-        const elapsedSec = Math.max(0, (Date.now() - existing.startedAt) / 1000);
-        const rawMult = multFromSeconds(elapsedSec);
-
-        if (existing.autoCashout >= 1.01 && existing.crashPoint >= existing.autoCashout && rawMult >= existing.autoCashout) {
-          settleCashout(existing.autoCashout, true);
-        } else if (rawMult >= existing.crashPoint) {
+        if (existing.autoCashout >= 1.01 && existing.autoCashout <= existing.crashPoint && liveM >= existing.autoCashout) {
+          settleWin(existing.autoCashout, true);
+        } else if (liveM >= existing.crashPoint) {
           settleCrash(true);
         } else {
           phase = 'flying';
-          currentElapsedSec = elapsedSec;
-          currentMult = floorMult(rawMult);
-          V.Audio.startCrashEngine();
-          renderAll();
-          runFlightLoop();
+          currentMult = liveM;
+          renderControls();
+          renderReadout();
+          rafId = requestAnimationFrame(flightTick);
         }
       }
 
@@ -962,7 +795,7 @@
         if (phase !== 'flying') renderControls();
       }));
 
-      resizeHandler = () => drawGraph(currentElapsedSec, currentMult, phase);
+      resizeHandler = () => drawGraph(currentMult);
       window.addEventListener('resize', resizeHandler, { passive: true });
 
       keydownHandler = (e) => {
@@ -970,20 +803,16 @@
         const tag = (e.target && e.target.tagName || '').toLowerCase();
         if (tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'button') return;
         if (document.querySelector('.v-modal-backdrop.open')) return;
-        if (phase === 'flying') {
+        if (activeSession && phase === 'flying') {
           e.preventDefault();
-          manualCashout();
-        } else if (!shouldRequireHoldStart()) {
-          e.preventDefault();
-          startFlight();
+          settleWin(currentMult, false);
         }
       };
       document.addEventListener('keydown', keydownHandler);
     }
 
     function unmount() {
-      stopLoop();
-      V.Audio.stopCrashEngine(false);
+      stopRaf();
       unsubs.forEach((fn) => { try { fn(); } catch (e) {} });
       unsubs = [];
       if (resizeHandler) {
@@ -1001,39 +830,30 @@
 
     function onLangChange() {
       if (!rootEl) return;
-      if (phase === 'flying') {
-        renderControls();
-        updateLiveOverlay();
-        renderRecent();
-      } else {
-        renderLayout();
+      const wasFlying = phase === 'flying' && Boolean(activeSession);
+      renderLayout();
+      if (wasFlying) {
+        stopRaf();
+        rafId = requestAnimationFrame(flightTick);
       }
-    }
-
-    function onThemeChange() {
-      if (!rootEl) return;
-      drawGraph(currentElapsedSec, currentMult, phase);
     }
 
     return {
       id: 'crash',
       category: 'games',
-      order: 40,
-      icon: '⚡',
+      order: 45,
+      icon: '↗',
       titleKey: 'games.crash',
       descKey: 'ui.moduleDesc.crash',
       mount,
       unmount,
-      onLangChange,
-      onThemeChange
+      onLangChange
     };
   }
 
   function registerWithVault(vault) {
     if (!vault || !vault.I18n || typeof vault.registerGame !== 'function') return;
-    Object.keys(CRASH_DICT).forEach((lang) => {
-      vault.I18n.registerDict(lang, CRASH_DICT[lang]);
-    });
+    Object.keys(CRASH_DICT).forEach((lang) => vault.I18n.registerDict(lang, CRASH_DICT[lang]));
     vault.registerGame(createCrashModule());
   }
 
